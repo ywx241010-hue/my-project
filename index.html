@@ -33,15 +33,15 @@
           <span>做出的手势不能和屏幕相同，也不能重复上一轮</span>
         </div>
         <div class="mode-card">
-          <span class="game-emoji">🎯</span>
-          <b>危险线挑战</b>
-          <span>手势消除掉落目标，鼻尖控制飞机躲炸弹</span>
+          <span class="game-emoji">🔦</span>
+          <b>提灯照影</b>
+          <span>脸控光圈照亮黑暗，手势接住被照到的目标</span>
         </div>
       </div>
       <div class="best-stats">
         <div><b id="best1">0</b><small>照做 · 最高分</small></div>
         <div><b id="best2">0</b><small>反着来 · 最高分</small></div>
-        <div><b id="best3">0</b><small>危险线 · 最高分</small></div>
+        <div><b id="best3">0</b><small>提灯 · 最高分</small></div>
       </div>
       <p class="tip">键盘兜底：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = 石头剪刀布 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架<br>
       点击开始后请允许摄像头；退后一点，让摄像头能看到你的手 · 摄像头画面只在本地处理，不上传</p>
@@ -70,12 +70,12 @@
           <span class="game-desc">做出的手势不能和屏幕相同，也不能重复上一轮</span>
         </button>
         <button id="btn3" class="game-btn">
-          <span class="game-emoji">🎯</span>
-          <span class="game-name">游戏三 · 危险线挑战</span>
-          <span class="game-desc">手势消除掉落目标，鼻尖控制飞机躲炸弹</span>
+          <span class="game-emoji">🔦</span>
+          <span class="game-name">游戏三 · 提灯照影</span>
+          <span class="game-desc">脸控光圈照亮黑暗，手势接住被照到的目标</span>
         </button>
       </div>
-      <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 反着来 <b>0</b> · 危险线 <b>0</b></p>
+      <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 反着来 <b>0</b> · 提灯 <b>0</b></p>
       <div class="launch small">
         <button id="guideOpen2" class="ghost-btn">玩法指南</button>
         <button id="settingsOpen2" class="ghost-btn">设置</button>
@@ -104,10 +104,11 @@
         <p>档位 L1→L3，倒计时越来越短。</p>
       </div>
       <div class="guide-block">
-        <h3>🎯 游戏三 · 危险线挑战</h3>
-        <p>手势目标和炸弹从上方掉落，你<b>做出和目标相同的手势</b>把它消除（一次只能消最下面、最早生成的那个）。</p>
-        <p>同时用<b>鼻尖（脸）左右移动</b>控制底部飞机躲开炸弹。</p>
-        <p>目标越过底部危险线 → 失败；炸弹撞到飞机 → 失败。共 5 波，每波 5 个目标，全部消除即通关。</p>
+        <h3>🔦 游戏三 · 提灯照影</h3>
+        <p>画面是黑的，只有你眼前那圈光能照亮东西。目标从上方飘落，<b>被光照到才显形</b>，照到之前只看得到一团影子。</p>
+        <p><b>脸</b>：转头决定光往左还是往右，抬头低头决定光往上还是往下；脸靠近摄像头光圈变小（看得更仔细），后仰光圈变大（一次能扫到更多）。</p>
+        <p><b>手</b>：显形后看清它是石头 / 剪刀 / 布，做出<b>同样的手势</b>把它接住；保持同一个手势可以连续接，连击越高分越多。</p>
+        <p>光罩住炸弹时出手势算<b>误击</b>；目标或炸弹落到下方命线各扣 1 条命，共 3 条命。开场会先校准 1.2 秒（坐正看向屏幕），之后才倒计时开始。</p>
       </div>
       <p class="modal-foot">摄像头需要 HTTPS 或 localhost（建议用 Live Server 打开）· 首次打开需联网加载识别模型 · 画面只在本地处理，不上传</p>
     </div>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提灯照影 · 通道原型</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden;
+    font-family: system-ui, "Microsoft YaHei", sans-serif; color: #e8f0ff; }
+  #intro { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; z-index: 10;
+    background: radial-gradient(circle at 50% 40%, #0d1626, #05070d 70%); }
+  .box { width: min(520px, 86vw); background: rgba(18, 26, 40, 0.92);
+    border: 1px solid rgba(90, 140, 200, 0.35); border-radius: 18px;
+    padding: 28px 30px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #8fa8c8; font-size: 13px; margin: 0 0 18px; }
+  ul { margin: 0 0 18px; padding-left: 18px; color: #c6d6ea; font-size: 14px; line-height: 1.9; }
+  button { border: 0; border-radius: 999px; padding: 12px 26px; font-size: 15px;
+    background: #3fa8e8; color: #08111c; cursor: pointer; }
+  .note { color: #6d86a3; font-size: 12px; margin: 14px 0 0; line-height: 1.7; }
+</style>
+<script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
+<script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
+<script src="g3-light-proto.js"></script>
+</head>
+<body>
+<div id="intro">
+  <div class="box">
+    <h1>提灯照影 · 原型</h1>
+    <p class="sub">两条通道都用上了：脸控光圈，手做手势接住被照到的目标。</p>
+    <ul>
+      <li>左右转头 / 左右移动头 → 光圈左右</li>
+      <li>抬头、低头 → 光圈上下</li>
+      <li>脸靠近摄像头 → 光圈变小（聚光）· 后仰 → 变大（扫视）</li>
+      <li>照到目标才知道它是什么，做出<b>同样的手势</b>才接得住，可以连着接</li>
+      <li>光罩住炸弹时出手势 = 误击扣命；目标飘过地面线也扣命，一共 3 条命</li>
+      <li><b>R</b> 重来 / 重新校准 · <b>V</b> 看摄像头 · <b>F</b> 看数值</li>
+    </ul>
+    <button id="startBtn">开始 · 允许摄像头</button>
+    <p class="note">点开始后会弹摄像头授权。如果打不开摄像头，请用 localhost 打开本页，不要直接双击文件。</p>
+  </div>
+</div>
+</body>
+</html>

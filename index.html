@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261204m">
+  <link rel="stylesheet" href="style.css?v=20261204zd">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261204m"></script>
+  <script src="sketch.js?v=20261204zd"></script>
 </head>
 <body>
   <!-- 封面（大厅）：品牌 + 三个玩法卡片 + 最佳纪录 + 进入按钮 -->
@@ -29,8 +29,8 @@
         </div>
         <div class="mode-card">
           <span class="game-emoji">↩️</span>
-          <b>反着来</b>
-          <span>做出的手势不能和屏幕相同，也不能重复上一轮</span>
+          <b>反着来 · 双人 PK</b>
+          <span>两人各站一边，60 秒比谁答对多</span>
         </div>
         <div class="mode-card">
           <span class="game-emoji">🔦</span>
@@ -67,8 +67,8 @@
         </button>
         <button id="btn2" class="game-btn">
           <span class="game-emoji">↩️</span>
-          <span class="game-name">游戏二 · 反着来</span>
-          <span class="game-desc">做出的手势不能和屏幕相同，也不能重复上一轮</span>
+          <span class="game-name">游戏二 · 反着来 PK</span>
+          <span class="game-desc">两人各站一边，60 秒比谁答对多</span>
         </button>
         <button id="btn3" class="game-btn">
           <span class="game-emoji">🔦</span>
@@ -96,13 +96,21 @@
         <p>屏幕中间显示一个手势，你做出<b>一模一样</b>的手势。</p>
         <p>单手关：屏幕一个目标，做对即过关，时间先慢后快。<br>
         双手关：左右各一个目标，<b>左手做左边的、右手做右边的</b>，两只手同时做对才算。</p>
-        <p>每关 6 个手势，做对 5 个过关（给"没识别到"留了容错），累计 4 关。</p>
+        <p>每关 6 个手势，做对 5 个过关（给"没识别到"留了容错），一共 6 关。</p>
+        <p><b>第 5、6 关是"左右互换"</b>：屏幕左边的圈改用<b>右手</b>做、右边的圈改用<b>左手</b>做，时间也更紧。</p>
+        <p>顶部 6 个小圆点是本关进度：亮绿 = 做对，灰 = 漏掉，空心 = 还没做。连续做对 3 个起每个多给分，最多 +10（也就是一个手势最多拿 20 分）。</p>
       </div>
       <div class="guide-block">
-        <h3>↩️ 游戏二 · 反着来</h3>
-        <p>屏幕显示一个手势，你的回应必须<b>与它不同</b>，而且<b>不能重复上一轮自己用过的</b>。</p>
-        <p>做对得分并涨连击；和屏幕相同 → 炸弹，游戏结束；重复自己上一轮 → 提示不加分，倒计时继续；超时没回应 → 游戏结束。</p>
-        <p>档位 L1→L3，倒计时越来越短。</p>
+        <h3>↩️ 游戏二 · 反着来 PK（双人）</h3>
+        <p>两个人并排站着，一人占画面一边，中间那条竖线就是分界。手落在<b>屏幕左半边算左边玩家，右半边算右边玩家</b>。</p>
+        <p>屏幕中间出一个手势，两边各自出<b>与它不同</b>的手势：出对 +1；出成一样的算错，这一轮该边就不能再答了。</p>
+        <p>一局分两段，越到后面越难：</p>
+        <p><b>第 1 段（前 30 秒）</b>：屏幕正中一个大圈，两边出<b>同一个题</b>，先热身。</p>
+        <p><b>第 2 段（后 30 秒）</b>：分成左右两个圈，左边蓝圈是左边玩家的题，右边橙圈是右边玩家的题，两边<b>题不一样</b>，各算各的对错，互不干扰。</p>
+        <p>每轮开始都要<b>真的动一下手</b>换手势才算数（一直举着不动等于没出拳），屏幕也有六成概率直接出某一方正比着的那个，逼你换。</p>
+        <p>判断上给你留了余地：<b>出对是立刻给反馈</b>；只有同一个手势<b>稳住 0.3 秒</b>还和目标一样才算你错，所以手指头还在中间过渡、没换完，不会被冤枉。</p>
+        <p>一轮 3 秒起，每 5 轮快 0.25 秒，最快 1.5 秒；一边答完另一边 0.9 秒没动静就直接翻页，不干等。<b>60 秒后比分高者胜</b>。</p>
+        <p>没摄像头也能玩：右手按 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 代表左边出石头/剪刀/布，<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> 代表右边。</p>
       </div>
       <div class="guide-block">
         <h3>🔦 游戏三 · 提灯照影</h3>

@@ -68,6 +68,7 @@ let showCamera = false;
 let showSkeleton = false;
 let showHandTracking = false; // C 键：手势识别线（骨架连线 + 手腕上的手势标签）
 let handsUpdated = false;     // 这一帧摄像头是否给出了新的识别结果（防止同一结果重复计票）
+let lastHandDetectT = 0;      // 手势检测的上一次时刻（限频用：每帧都跑会把浏览器拖垮）
 
 async function loadGestureRecognizer() {
   setStatus("正在加载手势识别模型… / Loading the hand model…");
@@ -85,7 +86,7 @@ async function loadGestureRecognizer() {
           gestureRecognizer = await vision.GestureRecognizer.createFromOptions(fileset, {
             baseOptions: { modelAssetPath: model, delegate },
             runningMode: "VIDEO",
-            numHands: 2,
+            numHands: 1,
           });
           return;
         } catch (e) {
@@ -109,6 +110,11 @@ function updateHands() {
   }
   if (!ok) return;
   if (video.elt.currentTime === lastVideoTime) return;
+  // 限频：摄像头 30fps 时不必每帧都算，55ms 一次（约 18fps）对"3 帧 2 票"完全够用，
+  // 却能把算力省下来一半 —— 第三关还要同时跑人脸模型
+  const nowT = millis();
+  if (nowT - lastHandDetectT < 55) return;
+  lastHandDetectT = nowT;
   lastVideoTime = video.elt.currentTime;
   handsUpdated = true;   // 只有拿到新识别结果才标记；投票和双手确认都以这个为准
 
@@ -201,7 +207,7 @@ function handStatusText(i) {
   const raw = handRawGestures[i] || "";
   const score = handScores[i] || 0;
   const g = handGestures[i];
-  if (score < 0.5) return "手势不清楚 · 请做标准";
+  if (score < 0.45) return "手势不清楚 · 请做标准";
   if (g !== "none") return "识别为" + GESTURE_NAMES[g] + " " + Math.round(score * 100) + "%";
   return (RAW_EMOJI[raw] || "✋") + " " + raw + " · 请做石头/剪刀/布";
 }
@@ -210,7 +216,7 @@ function handStatusText(i) {
 function handStatusColor(i) {
   if (i < 0 || i >= hands.length) return color(150, 170, 190);
   const score = handScores[i] || 0;
-  if (score < 0.5) return color(255, 200, 80);
+  if (score < 0.45) return color(255, 200, 80);
   if (handGestures[i] !== "none") return color(140, 255, 160);
   return color(255, 160, 100);
 }
@@ -398,20 +404,30 @@ let lastConsumedT = 0;             // 游戏已经处理过的事件时间
 // 游戏一读取的"当前玩家手势"：手部投票确认（hand）或键盘模拟（key）
 let playerGesture = "none";
 let playerGestureSource = "hand";
+let playerHandIdx = 0;            // 用哪只手的数据：取置信度最高的那只（两只手在画面里时顺序会变）
 let playerGestureT = 0;
 
 function updateGesture() {
   // 只在摄像头给出新识别结果时计票：同一帧结果不会在画面更新前反复投票
   if (!handsUpdated) return;
-  // 置信度低于 0.5 的手势不算数，避免把低把握的误判当真（老师的示例用 0.6，这里放宽到 0.5）
-  const g = hands.length && (handScores[0] || 0) >= 0.5 ? handGestures[0] : "none";
+  // 选置信度最高的那只手当"玩家的手"：两只手同时在画面里时，MediaPipe 给的顺序会跳
+  if (hands.length) {
+    let bestS = -1;
+    for (let i = 0; i < hands.length; i++) {
+      if ((handScores[i] || 0) > bestS) { bestS = handScores[i] || 0; playerHandIdx = i; }
+    }
+  }
+  // 置信度低的手势不算数（0.42：比老师的 0.6 松一些，手随便一点也能认出来）
+  const g = hands.length && (handScores[playerHandIdx] || 0) >= 0.42 ? handGestures[playerHandIdx] : "none";
   gestureHistory.push(g);
-  if (gestureHistory.length > 5) gestureHistory.shift();
+  // 只用最近 3 次识别结果、2 票就算数：换成 5 次 3 票的话，
+  // 识别稍微一抖就凑不够票，手一直举着也不会被判成"做出手势"
+  if (gestureHistory.length > 3) gestureHistory.shift();
   const counts = {};
   for (const x of gestureHistory) if (x !== "none") counts[x] = (counts[x] || 0) + 1;
   let best = "none", bestN = 0;
   for (const k in counts) if (counts[k] > bestN) { best = k; bestN = counts[k]; }
-  frameGesture = bestN >= 3 ? best : "none";
+  frameGesture = bestN >= 2 ? best : "none";
   // 没有稳定手势（手离开画面或手势不清楚）：清空手部来源的玩家手势，
   // 并把 lastGesture 一起重置，这样松手后重新做同一个手势也能再次触发"变化事件"
   if (frameGesture === "none") {
@@ -1071,7 +1087,8 @@ function draw() {
   if (!started) return;
   handsUpdated = false;   // 每帧重置：等 updateHands 拿到新画面才置 true
   updateHands();
-  updateFace();           // 面部追踪（游戏三"提灯照影"的光圈）：只在新的视频帧检测并限频
+  // 面部追踪只给第三关用：别的界面开着它只会白白吃掉帧率，手势识别就跟着变卡
+  if (currentGame === 3) updateFace();
   if (showCamera) drawCamera();
   if (showHandTracking) {        // C 键：手势识别线（骨架连线 + 手腕标签，绑定在手上）
     if (showSkeleton) drawSkeleton();
@@ -1234,24 +1251,80 @@ const G3_CFG = {
   lives: 3,                 // 初始生命
   catchGap: 140,            // 连击时两次接住的间隔（毫秒）
   groundH: 56,              // 地面线离底部的高度
-  spawnStart: 1700,         // 初始生成间隔（毫秒）
-  spawnMin: 850,            // 最快生成间隔
+  spawnStart: 1600,         // 初始生成间隔（毫秒）
+  spawnMin: 950,            // 最快生成间隔
   bombChance: 0.12,         // 初始炸弹比例
   bombChanceMax: 0.32,      // 炸弹比例上限
-  fallRatio: 0.052,         // 下落速度（画布高度的倍数 / 秒）
-  lightBase: 0.26,          // 光圈基准半径（画面短边倍数）
-  zoomMin: 0.72,            // 脸离得最远时光圈缩小到基准的多少
-  zoomMax: 1.45,            // 脸离得最近时光圈放大到基准的多少
+  fallRatio: 0.125,         // 下落速度（画布高度的倍数 / 秒），约 8 秒落到地面
+  nextGap: 650,             // 一个目标结束（接住或漏掉）后，隔多久放下一个
+  lightBase: 0.30,          // 光圈基准半径（画面短边倍数）
+  zoomMin: 0.78,            // 脸离得最远时光圈缩小到基准的多少
+  zoomMax: 1.55,            // 脸离得最近时光圈放大到基准的多少
   sensX: 0.060,             // 鼻尖横向偏移多少算走到最边
   sensY: 0.050,             // 鼻尖纵向偏移多少算走到最上 / 最下
   faceSmooth: 0.18,         // 光圈跟随的平滑系数
   zoomSmooth: 0.10,         // 光圈大小变化的平滑系数
-  faceDetectEvery: 45,      // 面部检测间隔（毫秒，约 22fps）
-  bombLitFactor: 0.60,      // 炸弹只有进到光圈中心区才算"照到"
-  targetLitFactor: 0.90,    // 目标进到光圈这个范围就算"照到"
+  faceDetectEvery: 130,     // 面部检测间隔（毫秒，约 7fps 就够控制光圈了）：
+  bombLitFactor: 0.78,      // 炸弹只有进到光圈中心区才算"照到"
+  bombGrace: 700,           // 照到炸弹后，给多久把手松开（毫秒）
+  targetLitFactor: 1.05,    // 目标进到光圈这个范围就算"照到"（略大于光圈，多给一点反应时间）
+  litGrace: 700,            // 离开光圈的宽限时间（毫秒）：判断用"照到过"而不是"此刻正好在光里"
   scoreBase: 10,            // 每接住一个的基础分
   scoreComboCap: 12,        // 连击加成的上限档数（每档 +2）
 };
+
+// ——— 难度阶段 / 星级 / 段位 ———
+// 难度按"接住几个"推进，而不是按时间：玩得越好、阶段越高，节奏才越紧。
+// 按时间推进的话，哪怕站着不动，难度也会自己往上涨，玩家会觉得"莫名其妙变难"。
+const G3_PHASES = [
+  { at: 0,  speedMul: 1.00, bombChance: 0.14, lightMul: 1.00, nextGap: 620, tip: "" },
+  { at: 4,  speedMul: 1.20, bombChance: 0.20, lightMul: 1.00, nextGap: 560, tip: "速度加快 · 炸弹变多" },
+  { at: 9,  speedMul: 1.40, bombChance: 0.25, lightMul: 0.90, nextGap: 500, tip: "光圈收紧" },
+  { at: 15, speedMul: 1.65, bombChance: 0.28, lightMul: 0.90, nextGap: 400, tip: "节奏拉满" },
+];
+const G3_STARS = [8, 16, 25];        // 三颗星分别需要接住多少个
+const G3_CROWN_CAUGHT = 25;          // 皇冠：接住 25 个
+const G3_CROWN_COMBO = 10;           // 且最高连击 ≥ 10
+const G3_RANKS = [                   // 段位：按本机最高分（纯前端，不需要账号）
+  { min: 600, name: "长明灯" },
+  { min: 420, name: "金灯" },
+  { min: 260, name: "银灯" },
+  { min: 120, name: "铜灯" },
+  { min: 0,   name: "木灯" },
+];
+let g3Phase = 0;                     // 当前难度阶段（0..3）
+
+function g3PhaseInfo() {
+  return G3_PHASES[min(g3Phase, G3_PHASES.length - 1)];
+}
+
+function g3StarCount() {
+  let n = 0;
+  for (const at of G3_STARS) if (g3Caught >= at) n++;
+  return n;
+}
+
+function g3HasCrown() {
+  return g3Caught >= G3_CROWN_CAUGHT && g3MaxCombo >= G3_CROWN_COMBO;
+}
+
+function g3RankName(score) {
+  for (const r of G3_RANKS) if (score >= r.min) return r.name;
+  return "木灯";
+}
+
+// 接住数量跨过某个阶段线时，升一档（只会升，不会降）
+function g3CheckPhase(now) {
+  let p = 0;
+  for (let i = 0; i < G3_PHASES.length; i++) if (g3Caught >= G3_PHASES[i].at) p = i;
+  if (p > g3Phase) {
+    g3Phase = p;
+    if (G3_PHASES[p].tip) {
+      g3PhaseMsg = "第 " + (p + 1) + " 阶段 · " + G3_PHASES[p].tip;
+      g3PhaseMsgT = now;
+    }
+  }
+}
 
 // ——— 面部模型（独立于手势模型）———
 let faceLandmarker = null;
@@ -1358,6 +1431,11 @@ let g3MsgT = 0;
 let g3MissT = 0;              // 最近一次扣命的时刻（红闪用）
 let g3Paused = false;
 let g3FaceLostSince = 0;
+let g3PhaseMsg = "";          // 升阶段时的提示（"第 2 阶段 · 速度加快"）
+let g3PhaseMsgT = 0;
+let g3AwardMsg = "";          // 拿到星 / 皇冠的提示
+let g3AwardMsgT = 0;
+let g3CrownDone = false;      // 本局皇冠提示只弹一次
 
 // 校准：坐正 1.2 秒后记下"正中间"的鼻尖位置和脸宽
 let g3Calib = { noseX: 0.5, noseY: 0.5, faceW: 0.2, ready: false, t: 0, readyT: 0 };
@@ -1366,7 +1444,7 @@ let g3Ctrl = { x: 0, y: 0, zoom: 1 };
 let g3Light = { x: 0, y: 0, r: 0 };
 
 function g3BaseLight() {
-  return min(width, height) * G3_CFG.lightBase;
+  return min(width, height) * G3_CFG.lightBase * g3PhaseInfo().lightMul;
 }
 
 function g3GroundY() {
@@ -1375,7 +1453,33 @@ function g3GroundY() {
 
 function g3IsLit(it, factor) {
   const f = factor === undefined ? G3_CFG.targetLitFactor : factor;
-  return dist(it.x, it.y, g3Light.x, g3Light.y) < g3Light.r * f;
+  if (dist(it.x, it.y, g3Light.x, g3Light.y) < g3Light.r * f) {
+    it.litT = millis();    // 记住最近一次被光照到的时刻
+    return true;
+  }
+  return false;
+}
+
+// "照到过"的宽限：目标离开光圈后还会再亮 0.7 秒，
+// 这样你看到它、再出手势是来得及的（否则光圈一扫过去它就又黑了）
+function g3Catchable(it) {
+  if (g3IsLit(it)) return true;
+  return it.litT > 0 && millis() - it.litT < G3_CFG.litGrace;
+}
+
+// 光里现在需要比哪个手势（提示用）
+const G3_NAME = { rock: "✊ 石头", scissors: "✌ 剪刀", paper: "🖐 布" };
+function g3LitHint() {
+  let hasBomb = false;
+  for (const it of g3Items) {
+    if (it.dead) continue;
+    if (it.type === "bomb") {
+      if (g3IsLit(it, G3_CFG.bombLitFactor)) hasBomb = true;
+      continue;
+    }
+    if (g3Catchable(it)) return G3_NAME[it.type] || "";
+  }
+  return hasBomb ? "⚠ 炸弹，松手" : "";
 }
 
 function startGame3() {
@@ -1401,6 +1505,12 @@ function startGame3() {
   g3MissT = 0;
   g3FaceLostSince = millis();
   g3Paused = false;
+  g3Phase = 0;
+  g3PhaseMsg = "";
+  g3PhaseMsgT = 0;
+  g3AwardMsg = "";
+  g3AwardMsgT = 0;
+  g3CrownDone = false;
   g3Calib = { noseX: 0.5, noseY: 0.5, faceW: 0.2, ready: false, t: 0, readyT: 0 };
   g3Ctrl = { x: 0, y: 0, zoom: 1 };
   g3Light.x = width / 2;
@@ -1434,18 +1544,22 @@ function updateG3() {
 
   if (g3Paused) return;
 
-  // 1) 生成：时间越久越快，炸弹越来越多
-  if (now >= g3NextSpawnT) {
-    const t = (now - g3StartT) / 1000;
-    g3NextSpawnT = now + constrain(G3_CFG.spawnStart - t * 16, G3_CFG.spawnMin, 2000);
-    const bombChance = constrain(G3_CFG.bombChance + t * 0.003, G3_CFG.bombChance, G3_CFG.bombChanceMax);
-    g3SpawnItem(random() < bombChance ? "bomb" : random(GESTURES), t);
+  // 1) 生成：一次只放一个（回合制）。
+  //    之前是"雨点式"同时往下掉好几个，可你一次只能比一个手势，
+  //    同时来两个不同的目标就必漏一个——这等于随机扣命，不是难度。
+  if (now >= g3NextSpawnT && g3Items.length === 0) {
+    // 炸弹比例跟阶段走（阶段越高炸弹越多），不再随时间自己涨
+    g3SpawnItem(random() < g3PhaseInfo().bombChance ? "bomb" : random(GESTURES));
   }
 
-  // 2) 下落
-  for (const it of g3Items) it.y += it.vy / 60;
+  // 2) 下落：按真实时间推进（写成 vy/60 的话，帧率一低掉落就会慢得像卡住，
+  //    掉落物全堆在画面顶上，光圈里永远没东西可接）
+  const dt = min(deltaTime, 100) / 1000;
+  for (const it of g3Items) it.y += it.vy * dt;
 
-  // 3) 接住 / 误击
+  // 3) 误击炸弹 / 接住
+  g3CheckBombs(now);
+  if (gameState !== "playing") return;
   g3TryCatch(now);
   if (gameState !== "playing") return;
 
@@ -1480,9 +1594,12 @@ function updateG3Light() {
     g3Ctrl.y = lerp(g3Ctrl.y, ty, G3_CFG.faceSmooth);
     g3Ctrl.zoom = lerp(g3Ctrl.zoom, tz, G3_CFG.zoomSmooth);
   } else {
-    // 人脸暂时不可用时的键盘兜底：←/A 左 · →/D 右 · ↑/W 上 · ↓/S 下
-    // （只在没有可用人脸数据时生效，正常玩还是用头控）
-    const sp = 0.9 * (deltaTime / 1000);
+    // 没有人脸数据时，光圈停着不动——先由下面的键盘兜底接管
+  }
+  // 键盘随时都能微调（叠加在头控之上）：
+  // 摄像头/人脸识别一有闪失，玩家也不至于"完全动不了" ←→↑↓ 或 WASD
+  {
+    const sp = 1.1 * (deltaTime / 1000);
     if (keyIsDown(LEFT_ARROW) || keyIsDown(65)) g3Ctrl.x -= sp;
     if (keyIsDown(RIGHT_ARROW) || keyIsDown(68)) g3Ctrl.x += sp;
     if (keyIsDown(UP_ARROW) || keyIsDown(87)) g3Ctrl.y -= sp;
@@ -1497,8 +1614,8 @@ function updateG3Light() {
   g3Light.y = constrain(g3Light.y, g3Light.r * 0.35, height - g3Light.r * 0.35);
 }
 
-function g3SpawnItem(type, tSec) {
-  const speed = height * G3_CFG.fallRatio * (1 + constrain(tSec / 90, 0, 0.85));
+function g3SpawnItem(type) {
+  const speed = height * G3_CFG.fallRatio * g3PhaseInfo().speedMul;
   g3Items.push({
     type,
     x: random(90, width - 90),
@@ -1506,34 +1623,39 @@ function g3SpawnItem(type, tSec) {
     vy: speed,
     dead: false,
     wob: random(TWO_PI),
+    bombLitT: 0,
   });
 }
 
-// 接住 / 误击：手势复用 playerGesture（已经是 5 帧投票后的结果）
-function g3TryCatch(now) {
-  // 误击只看"出手的那一下"（新的一次手势变化），不是一直举着就算，
-  // 否则炸弹飘进光圈时会把举着手的人无故炸掉
-  const ev = lastGestureEvent;
-  if (ev.g !== "none" && ev.t > g3ConsumedT) {
-    g3ConsumedT = ev.t;
-    let bomb = null;
-    for (const it of g3Items) {
-      if (!it.dead && it.type === "bomb" && g3IsLit(it, G3_CFG.bombLitFactor)) {
-        bomb = it;
-        break;
+// 炸弹：照亮它之后，只要你的手还比着某个手势，就算误击；
+// 给 0.7 秒反应时间——看到是炸弹、把手松开，就安全。
+// 这样"照亮才知道是什么"和"别去碰它"能同时成立，也不至于照到就必炸。
+function g3CheckBombs(now) {
+  for (const it of g3Items) {
+    if (it.dead || it.type !== "bomb") continue;
+    if (g3IsLit(it, G3_CFG.bombLitFactor)) {
+      if (playerGesture === "none") {
+        it.bombLitT = 0;      // 手已经放下 → 安全，计时清零（再举起来也重新算 0.7 秒）
+      } else {
+        if (!it.bombLitT) it.bombLitT = now;
+        if (now - it.bombLitT > G3_CFG.bombGrace) {
+          it.dead = true;
+          spawnBurst(it.x, it.y, FIRE_COL);
+          sfxBomb();
+          g3Msg = "照到炸弹还在比手势 · 扣 1 条命";
+          g3MsgT = now;
+          g3LoseLife();
+          return;
+        }
       }
-    }
-    if (bomb) {
-      bomb.dead = true;
-      spawnBurst(bomb.x, bomb.y, FIRE_COL);
-      sfxBomb();
-      g3Msg = "误击炸弹 · 扣 1 条命";
-      g3MsgT = now;
-      g3LoseLife();
-      return;
+    } else {
+      it.bombLitT = 0;        // 离开光圈就重新计时
     }
   }
+}
 
+// 接住：手势复用 playerGesture（已经是 3 帧 2 票后的结果）
+function g3TryCatch(now) {
   // 连击接住：保持同一个手势就能一个接一个接下去，不用松手
   if (playerGesture === "none") return;
   if (now - g3LastCatchT < G3_CFG.catchGap) return;
@@ -1542,13 +1664,14 @@ function g3TryCatch(now) {
   for (const it of g3Items) {
     if (it.dead || it.type === "bomb") continue;
     if (it.type !== playerGesture) continue;
-    if (!g3IsLit(it)) continue;
+    if (!g3Catchable(it)) continue;
     if (!target || it.y > target.y) target = it;   // 优先接最靠近地面（最危险）的那个
   }
   if (!target) return;
 
   target.dead = true;
   g3LastCatchT = now;
+  g3NextSpawnT = now + g3PhaseInfo().nextGap;
   g3Combo++;
   g3MaxCombo = max(g3MaxCombo, g3Combo);
   g3Caught++;
@@ -1558,24 +1681,31 @@ function g3TryCatch(now) {
   sfxGood();
   g3Msg = "接住 +" + gain + (g3Combo > 1 ? " · 连击 x" + g3Combo : "");
   g3MsgT = now;
+
+  // 星级、皇冠、升阶段：都按"接住的数量"触发
+  if (g3Caught === G3_STARS[0] || g3Caught === G3_STARS[1] || g3Caught === G3_STARS[2]) {
+    g3AwardMsg = "★ 拿到第 " + g3StarCount() + " 颗星";
+    g3AwardMsgT = now;
+  }
+  if (!g3CrownDone && g3HasCrown()) {
+    g3CrownDone = true;
+    g3AwardMsg = "♛ 皇冠达成";
+    g3AwardMsgT = now;
+  }
+  g3CheckPhase(now);
 }
 
 function g3CheckGround(now) {
-  const line = g3GroundY();
+  const groundLineY = g3GroundY();
   for (const it of g3Items) {
     if (it.dead) continue;
-    if (it.y + 36 <= line) continue;
+    if (it.y + 36 <= groundLineY) continue;
     it.dead = true;
-    if (it.type === "bomb") {
-      spawnBurst(it.x, it.y, FIRE_COL);
-      sfxBomb();
-      g3Msg = "炸弹落地 · 扣 1 条命";
-      g3MsgT = now;
-    } else {
-      g3Msg = "漏掉一个目标 · 扣 1 条命";
-      g3MsgT = now;
-      sfxHint();
-    }
+    // 炸弹落地不扣命：它不是"必须接住"的目标，只是照亮后不能去碰的东西
+    if (it.type === "bomb") continue;
+    g3Msg = "漏掉一个目标 · 扣 1 条命";
+    g3MsgT = now;
+    sfxHint();
     g3LoseLife();
     if (gameState !== "playing") return;
   }
@@ -1585,6 +1715,7 @@ function g3LoseLife() {
   g3Lives--;
   g3Combo = 0;
   g3MissT = millis();
+  g3NextSpawnT = millis() + g3PhaseInfo().nextGap;
   if (g3Lives <= 0) {
     g3Lives = 0;
     gameOverReason = "三条命用完了 · 灯灭了";
@@ -1595,15 +1726,34 @@ function g3LoseLife() {
 }
 
 // ——— 掉落物绘制 ———
-function drawG3Item(it) {
-  const lit = g3IsLit(it);
+// mode: "lit" 强制画成被照到的样子 / "shadow" 强制画成暗处剪影 / 不传就按实际情况判断
+function drawG3Item(it, mode) {
+  const lit = mode === "shadow" ? false : (mode === "lit" ? true : g3IsLit(it));
   push();
   translate(it.x, it.y);
+  // 暗处一律画成同一个"影子"：你知道有东西在落、落点在哪，
+  // 但认不出是目标还是炸弹——照亮的那一刻才是"开盲盒"
+  if (!lit) {
+    noStroke();
+    fill(20, 26, 38, 240);
+    circle(0, 0, 52);
+    stroke(96, 118, 146, 130);
+    strokeWeight(1.5);
+    noFill();
+    circle(0, 0, 52);
+    noStroke();
+    fill(138, 160, 186, 160);
+    textAlign(CENTER, CENTER);
+    textSize(20);
+    text("?", 0, 1);
+    pop();
+    return;
+  }
   if (it.type === "bomb") {
     noStroke();
-    fill(lit ? color(66, 28, 28, 245) : color(38, 22, 26, 245));
+    fill(66, 28, 28, 245);
     rect(-34, -34, 68, 68, 12);
-    stroke(255, 110, 90, lit ? 235 : 130);
+    stroke(255, 110, 90, 235);
     strokeWeight(2);
     noFill();
     rect(-34, -34, 68, 68, 12);
@@ -1614,12 +1764,12 @@ function drawG3Item(it) {
     text("💣", 0, -6);
     fill(255, 170, 140, 200);
     textSize(11);
-    text("别在这里出手势", 0, 22);
+    text("松手！", 0, 22);
   } else {
     noStroke();
     fill(26, 36, 54, 245);
     rect(-38, -38, 76, 76, 14);
-    stroke(100, 175, 235, lit ? 240 : 120);
+    stroke(100, 175, 235, 240);
     strokeWeight(2);
     noFill();
     rect(-38, -38, 76, 76, 14);
@@ -1645,8 +1795,8 @@ function drawG3Darkness() {
   const edgeStop = constrain(r / maxR, innerStop + 0.02, 0.985);
   g.addColorStop(0, "rgba(3, 6, 12, 0)");
   g.addColorStop(innerStop, "rgba(3, 6, 12, 0.06)");
-  g.addColorStop(edgeStop, "rgba(3, 6, 12, 0.93)");
-  g.addColorStop(1, "rgba(2, 4, 8, 0.97)");
+  g.addColorStop(edgeStop, "rgba(3, 6, 12, 0.86)");
+  g.addColorStop(1, "rgba(2, 4, 8, 0.90)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
 
@@ -1671,41 +1821,64 @@ function drawGame3() {
   push();
   textAlign(CENTER, TOP);
 
-  // 地面 = 命线
-  const line = g3GroundY();
+  // 地面 = 命线（变量名不能叫 line：会把 p5 的 line() 函数遮住）
+  const groundLineY = g3GroundY();
   stroke(70, 100, 140, 90);
   strokeWeight(2);
-  line(0, line, width, line);
+  line(0, groundLineY, width, groundLineY);
   noStroke();
   fill(90, 120, 155);
   textSize(12);
   textAlign(LEFT, BOTTOM);
-  text("命线 · 落到这里扣 1 条命", 34, line - 8);
+  text("命线 · 落到这里扣 1 条命", 34, groundLineY - 8);
 
-  // 掉落物（先画，靠黑暗把它们藏起来）
-  for (const it of g3Items) drawG3Item(it);
+  // 掉落物：被照到的画在前面（会被黑暗边缘削弱，正好是"光下"的效果），
+  // 黑暗之外的剪影等遮罩铺好之后再画，才能保证看得见
+  for (const it of g3Items) if (g3IsLit(it)) drawG3Item(it, "lit");
 
   // 黑暗 + 光圈
   drawG3Darkness();
 
-  // 光圈里加识别环；光外只留一个模糊影子
+  // 光圈外的剪影：让你知道"那边还有东西在落"，但认不出是哪个手势
+  for (const it of g3Items) if (!g3IsLit(it)) drawG3Item(it, "shadow");
+
+  // 落点预告：每样还没落地的目标都在命线上留一个刻度，
+  // 光圈在别处时也能一眼看出"哪一段有东西要掉下来"，不会漏
   for (const it of g3Items) {
-    if (g3IsLit(it)) {
-      noFill();
-      stroke(it.type === "bomb" ? color(255, 120, 100, 120) : color(140, 235, 255, 110));
-      strokeWeight(1.5);
-      circle(it.x, it.y, 96 + 6 * sin(millis() / 180 + it.wob));
-    } else {
-      noStroke();
-      fill(130, 165, 210, 24);
-      circle(it.x, it.y, 30);
-    }
+    if (it.dead) continue;
+    // 刻度也统一成中性色：知道"这一段会掉东西"，但不知道掉的是什么
+    stroke(126, 152, 184, 180);
+    strokeWeight(3);
+    line(it.x, groundLineY - 7, it.x, groundLineY + 9);
+    noStroke();
+    fill(126, 152, 184, 110);
+    triangle(it.x, groundLineY + 12, it.x - 6, groundLineY + 22, it.x + 6, groundLineY + 22);
+  }
+
+  // 光圈里加一个识别环（只在真的被照到时）
+  for (const it of g3Items) {
+    if (!g3IsLit(it)) continue;
+    noFill();
+    stroke(it.type === "bomb" ? color(255, 120, 100, 120) : color(140, 235, 255, 110));
+    strokeWeight(1.5);
+    circle(it.x, it.y, 96 + 6 * sin(millis() / 180 + it.wob));
+  }
+
+  // 照到炸弹、手还没放下：红圈往里收，收完就炸——给"松手"一个明确的紧迫感
+  for (const it of g3Items) {
+    if (it.dead || it.type !== "bomb" || !it.bombLitT) continue;
+    if (playerGesture === "none") continue;
+    const k = constrain((millis() - it.bombLitT) / G3_CFG.bombGrace, 0, 1);
+    noFill();
+    stroke(255, 90, 70, 230);
+    strokeWeight(3);
+    circle(it.x, it.y, 130 - 62 * k);
   }
 
   // ——— HUD ———
   noStroke();
   fill(24, 32, 46, 205);
-  rect(14, 12, 205, 92, 14);
+  rect(14, 12, 205, 114, 14);
   textAlign(LEFT, TOP);
   fill(255);
   textSize(18);
@@ -1714,8 +1887,19 @@ function drawGame3() {
   textSize(16);
   text("连击 x" + g3Combo + " · 最高 x" + g3MaxCombo, 30, 50);
   fill(140, 200, 255);
-  textSize(14);
-  text("接住 " + g3Caught + " 个", 30, 76);
+  textSize(13);
+  text("接住 " + g3Caught + " 个 · 第 " + (g3Phase + 1) + " 阶段", 30, 74);
+
+  // 星级进度：点亮的星是拿到的，右边皇冠要"接住 25 个且最高连击 ≥10"
+  const gotStars = g3StarCount();
+  textSize(15);
+  for (let i = 0; i < 3; i++) {
+    fill(i < gotStars ? color(255, 205, 90) : color(66, 76, 92));
+    text("★", 30 + i * 20, 93);
+  }
+  fill(g3HasCrown() ? color(255, 205, 90) : color(66, 76, 92));
+  textSize(17);
+  text("♛", 30 + 62, 91);
 
   // 右上：剩下的命
   textAlign(RIGHT, TOP);
@@ -1734,28 +1918,87 @@ function drawGame3() {
     text("未检测到人脸", width - 24, 46);
   }
 
-  // 左下：手势状态（复用 PART A 的状态文字与配色）
+  // 左下：手势状态（复用 PART A 的状态文字与配色）+ 现在该比什么 + 模型到底读到了什么
   noStroke();
   fill(24, 32, 46, 205);
-  rect(14, height - 118, 236, 68, 14);
+  rect(14, height - 176, 268, 126, 14);
   textAlign(LEFT, TOP);
   fill(255);
   textSize(11);
-  text("你的手", 30, height - 108);
-  fill(handStatusColor(0));
+  text("你的手", 30, height - 166);
+  fill(handStatusColor(playerHandIdx));
   textSize(14);
-  text(handStatusText(0), 30, height - 86);
+  text(handStatusText(playerHandIdx), 30, height - 144);
+  // 模型原始读数：手举着却接不到时，看这里就知道是被读成了别的手势、还是置信度太低
+  let rawLine = "（画面里没有手）";
+  if (hands.length) {
+    const raw = handRawGestures[playerHandIdx] || "None";
+    rawLine = "模型读到：" + raw + " " + (handScores[playerHandIdx] || 0).toFixed(2);
+  }
+  fill(150, 175, 205);
+  textSize(11);
+  text(rawLine, 30, height - 122);
+  // 光里现在需要哪个手势（大字，扫一眼就知道该比什么，不用等它慢慢显形）
+  const litName = g3LitHint();
+  const litDanger = litName.indexOf("⚠") === 0;
+  fill(litName ? (litDanger ? color(255, 120, 100) : color(140, 235, 255)) : color(120, 150, 180));
+  textSize(16);
+  text(litName ? (litDanger ? "光里：" + litName : "光里需要：" + litName) : "光里暂时没有目标", 30, height - 100);
   fill(140, 175, 210);
   textSize(11);
-  text("照到目标才知道它是什么，做出同样的手势", 30, height - 64);
+  text("照亮才知是什么 · 炸弹就松手", 30, height - 72);
 
-  // 光里认得出几个
-  let litCount = 0;
-  for (const it of g3Items) if (it.type !== "bomb" && g3IsLit(it)) litCount++;
+  // 光里几个 / 外面还有几个在落（避免"明明有东西掉下来却不知道"）
+  let litCount = 0, outCount = 0;
+  for (const it of g3Items) {
+    if (it.dead) continue;
+    if (g3Catchable(it)) litCount++; else outCount++;
+  }
   fill(150, 175, 205);
   textAlign(CENTER, TOP);
   textSize(12);
-  text("光里认得出 " + litCount + " 个目标", width / 2, 20);
+  text("光里 " + litCount + " 个 · 光外还有 " + outCount + " 个在落", width / 2, 20);
+
+  // 运行状态（卡不卡、摄像头/两个模型各自有没有在工作，一眼能看出来）
+  const fpsNow = Math.round(frameRate());
+  const camOkNow = !!(video && video.elt && video.elt.readyState >= 2);
+  textSize(11);
+  fill(fpsNow < 15 ? color(255, 150, 110) : color(110, 140, 170));
+  text("帧率 " + fpsNow + " · 摄像头 " + (camOkNow ? "✓" : "✗")
+     + " · 人脸 " + (g3FaceSeen ? "✓" : "✗")
+     + " · 手 " + (hands.length ? "✓" : "✗"),
+       width / 2, 38);
+
+  // 摄像头没画面：这是"光圈不动 + 手势不识别"最常见的原因，必须直接说
+  if (!camOkNow && g3State === "playing" && !g3Paused) {
+    fill(10, 14, 22, 230);
+    rect(0, height / 2 - 60, width, 120);
+    textAlign(CENTER, CENTER);
+    fill(255, 170, 120);
+    textSize(20);
+    text("摄像头画面还没开", width / 2, height / 2 - 24);
+    fill(225, 235, 250);
+    textSize(13);
+    text("① 只保留一个这个页面的标签，其余关掉（摄像头只能给一个）", width / 2, height / 2 + 8);
+    text("② 地址栏左侧的摄像头图标 → 允许 · ③ 刷新后点“开始游戏”", width / 2, height / 2 + 32);
+  } else if (fpsNow < 15 && g3State === "playing" && !g3Paused) {
+    fill(255, 160, 110, 220);
+    textSize(12);
+    text("帧率偏低：把浏览器窗口放大一点、关掉别的标签页，并确认笔记本已插电", width / 2, 56);
+  }
+
+  // 手不在画面里：直接告诉玩家怎么办（多数"接不到"其实是手没被识别到）
+  if (hands.length === 0 && g3State === "playing" && !g3Paused) {
+    textAlign(CENTER, CENTER);
+    fill(255, 200, 80, 220);
+    textSize(15);
+    text("举起一只手放进画面（按 C 可看识别线）", width / 2, height - 216);
+  } else if (hands.length && playerGesture === "none" && g3State === "playing") {
+    textAlign(CENTER, CENTER);
+    fill(255, 200, 80, 220);
+    textSize(15);
+    text("照到了，但手势还没被认成石头 / 剪刀 / 布，再比清楚一点", width / 2, height - 216);
+  }
 
   // 反馈文字
   if (g3Msg && millis() - g3MsgT < 1200) {
@@ -1763,6 +2006,22 @@ function drawGame3() {
     textAlign(CENTER, CENTER);
     textSize(18);
     text(g3Msg, width / 2, height / 2 - 70);
+  }
+
+  // 星级 / 皇冠：金色大字，比普通反馈更显眼
+  if (g3AwardMsg && millis() - g3AwardMsgT < 1600) {
+    fill(255, 210, 95);
+    textAlign(CENTER, CENTER);
+    textSize(26);
+    text(g3AwardMsg, width / 2, height / 2 + 34);
+  }
+
+  // 升阶段的提示：让"变难了"是被明确告知的，而不是突然觉得手感不对
+  if (g3PhaseMsg && millis() - g3PhaseMsgT < 1800) {
+    fill(255, 190, 110);
+    textAlign(CENTER, CENTER);
+    textSize(20);
+    text(g3PhaseMsg, width / 2, height / 2 + 76);
   }
 
   // 开局：校准 + 倒计时
@@ -1785,8 +2044,12 @@ function drawGame3() {
     text(max(ceil(left), 1), width / 2, height / 2 - 24);
     fill(150, 175, 205);
     textSize(14);
-    text("转头移光 · 靠近/后仰改光圈大小 · 手做手势接住目标", width / 2, height / 2 + 30);
-    text("3 条命 · 目标或炸弹碰到命线各扣 1 条", width / 2, height / 2 + 54);
+    text("转头 = 移光圈 · 靠近/后仰 = 光圈变大变小", width / 2, height / 2 + 26);
+    text("暗处都是一个影子，照亮才知道是目标还是炸弹", width / 2, height / 2 + 50);
+    text("一次只来一个 · 漏掉目标扣 1 条命 · 照到炸弹要马上松手", width / 2, height / 2 + 74);
+    fill(255, 205, 90);
+    textSize(13);
+    text("接住 8 / 16 / 25 个 → 三颗星 · 25 个且连击 ≥10 → 皇冠", width / 2, height / 2 + 98);
 
     let fMsg, fCol;
     if (!faceOk) {
@@ -1801,7 +2064,7 @@ function drawGame3() {
     }
     fill(fCol);
     textSize(13);
-    text(fMsg, width / 2, height / 2 + 88);
+    text(fMsg, width / 2, height / 2 + 124);
   }
 
   // 脸丢了暂停
@@ -1829,33 +2092,58 @@ function drawGame3() {
 
 function drawGameOver3() {
   push();
-  fill(10, 14, 20, 215);
+  fill(10, 14, 20, 225);
   rect(0, 0, width, height);
   textAlign(CENTER, CENTER);
   fill(255, 120, 120);
-  textSize(42);
-  text("灯灭了", width / 2, height / 2 - 130);
+  textSize(38);
+  text("灯灭了", width / 2, height / 2 - 168);
+
+  // 三颗星 + 皇冠：没拿到的画成暗灰，一眼看出这局停在哪一档
+  const cy = height / 2 - 110;
+  const gotStars = g3StarCount();
+  textSize(50);
+  for (let i = 0; i < 3; i++) {
+    fill(i < gotStars ? color(255, 205, 90) : color(58, 66, 82));
+    text("★", width / 2 - 84 + i * 56, cy);
+  }
+  fill(g3HasCrown() ? color(255, 190, 70) : color(58, 66, 82));
+  textSize(46);
+  text("♛", width / 2 + 88, cy - 2);
+
   fill(230, 240, 255);
-  textSize(20);
-  text("得分 " + g3Score + " · 接住 " + g3Caught + " 个", width / 2, height / 2 - 72);
+  textSize(19);
+  text("得分 " + g3Score + " · 接住 " + g3Caught + " 个", width / 2, height / 2 - 56);
   fill(255, 200, 80);
-  textSize(22);
-  text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 32);
+  textSize(17);
+  text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 28);
+
+  // 段位按本机最高分算，存在 localStorage 里：不需要账号，玩家也看不到任何 ID
+  fill(150, 205, 255);
+  textSize(15);
+  text("本局 " + g3RankName(g3Score) + " · 本机最高 " + best.g3 + "（" + g3RankName(best.g3) + "）",
+       width / 2, height / 2 + 2);
+
   if (lastNewRecord === 3) {
     fill(255, 200, 80);
-    textSize(22);
-    text("★ 新纪录！", width / 2, height / 2 + 4);
+    textSize(18);
+    text("★ 新纪录！", width / 2, height / 2 + 30);
   }
-  btnRetry = { x: width / 2, y: height / 2 + 56, w: 240, h: 58 };
+
+  fill(130, 155, 185);
+  textSize(12);
+  text("三颗星 8 / 16 / 25 个 · 皇冠要 25 个且最高连击 ≥ 10", width / 2, height / 2 + 58);
+
+  btnRetry = { x: width / 2, y: height / 2 + 104, w: 240, h: 54 };
   noStroke();
   fill(63, 168, 232);
-  rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 29);
+  rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 27);
   fill(16, 22, 32);
-  textSize(20);
+  textSize(19);
   text("再来一局", btnRetry.x, btnRetry.y);
   fill(150, 175, 205);
-  textSize(15);
-  text("按 R 重玩 · 按 M 返回选择游戏", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
+  textSize(14);
+  text("按 R 重玩 · 按 M 返回选择游戏", width / 2, btnRetry.y + btnRetry.h / 2 + 24);
   pop();
 }
 

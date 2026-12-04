@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261204h">
+  <link rel="stylesheet" href="style.css?v=20261204j">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261204h"></script>
+  <script src="sketch.js?v=20261204j"></script>
 </head>
 <body>
   <!-- 封面（大厅）：品牌 + 三个玩法卡片 + 最佳纪录 + 进入按钮 -->
@@ -108,7 +108,7 @@
         <h3>🔦 游戏三 · 提灯照影</h3>
         <p>画面是黑的，只有你眼前那圈光能照亮东西。东西从上方飘落，<b>照亮之前都只是一团一样的影子</b>，照亮那一刻才知道是目标还是炸弹。</p>
         <p><b>脸</b>：转头决定光往左还是往右，抬头低头决定光往上还是往下；脸靠近摄像头光圈变小（看得更仔细），后仰光圈变大（一次能扫到更多）。</p>
-        <p><b>手</b>：显形后看清它是石头 / 剪刀 / 布，做出<b>同样的手势</b>把它接住；保持同一个手势可以连续接，连击越高分越多。</p>
+        <p><b>手</b>：显形后看清它是石头 / 剪刀 / 布，做出<b>同样的手势</b>把它接住；保持同一个手势可以连续接，连击越高分越多。目标会一个接一个地来，后期同屏会有 2～3 个，按命线上的落点刻度先接最靠下的。</p>
         <p>光罩住炸弹时你的手还比着手势，0.7 秒内不松开就算<b>误击</b>；炸弹落到命线上不扣命，只有<b>漏掉目标</b>才扣 1 条命，共 3 条命。开场会先校准 1.2 秒（坐正看向屏幕），之后才倒计时开始。</p>
       </div>
       <p class="modal-foot">摄像头需要 HTTPS 或 localhost（建议用 Live Server 打开）· 首次打开需联网加载识别模型 · 画面只在本地处理，不上传</p>

@@ -1251,12 +1251,7 @@ const G3_CFG = {
   lives: 3,                 // 初始生命
   catchGap: 140,            // 连击时两次接住的间隔（毫秒）
   groundH: 56,              // 地面线离底部的高度
-  spawnStart: 1600,         // 初始生成间隔（毫秒）
-  spawnMin: 950,            // 最快生成间隔
-  bombChance: 0.12,         // 初始炸弹比例
-  bombChanceMax: 0.32,      // 炸弹比例上限
-  fallRatio: 0.125,         // 下落速度（画布高度的倍数 / 秒），约 8 秒落到地面
-  nextGap: 650,             // 一个目标结束（接住或漏掉）后，隔多久放下一个
+  fallRatio: 0.150,         // 下落速度（画布高度的倍数 / 秒），约 6.5 秒落到地面
   lightBase: 0.30,          // 光圈基准半径（画面短边倍数）
   zoomMin: 0.78,            // 脸离得最远时光圈缩小到基准的多少
   zoomMax: 1.55,            // 脸离得最近时光圈放大到基准的多少
@@ -1277,14 +1272,14 @@ const G3_CFG = {
 // 难度按"接住几个"推进，而不是按时间：玩得越好、阶段越高，节奏才越紧。
 // 按时间推进的话，哪怕站着不动，难度也会自己往上涨，玩家会觉得"莫名其妙变难"。
 const G3_PHASES = [
-  { at: 0,  speedMul: 1.00, bombChance: 0.14, lightMul: 1.00, nextGap: 620, tip: "" },
-  { at: 4,  speedMul: 1.20, bombChance: 0.20, lightMul: 1.00, nextGap: 560, tip: "速度加快 · 炸弹变多" },
-  { at: 9,  speedMul: 1.40, bombChance: 0.25, lightMul: 0.90, nextGap: 500, tip: "光圈收紧" },
-  { at: 15, speedMul: 1.65, bombChance: 0.28, lightMul: 0.90, nextGap: 400, tip: "节奏拉满" },
+  { at: 0,  speedMul: 1.00, bombChance: 0.14, lightMul: 1.00, spawnEvery: 2000, maxItems: 3, tip: "" },
+  { at: 4,  speedMul: 1.15, bombChance: 0.20, lightMul: 1.00, spawnEvery: 1700, maxItems: 3, tip: "节奏加快 · 炸弹变多" },
+  { at: 9,  speedMul: 1.30, bombChance: 0.25, lightMul: 0.90, spawnEvery: 1350, maxItems: 4, tip: "光圈收紧 · 同时四个" },
+  { at: 15, speedMul: 1.50, bombChance: 0.28, lightMul: 0.90, spawnEvery: 1050, maxItems: 4, tip: "节奏拉满" },
 ];
-const G3_STARS = [8, 16, 25];        // 三颗星分别需要接住多少个
-const G3_CROWN_CAUGHT = 25;          // 皇冠：接住 25 个
-const G3_CROWN_COMBO = 10;           // 且最高连击 ≥ 10
+const G3_STARS = [12, 26, 45];       // 三颗星分别需要接住多少个
+const G3_CROWN_CAUGHT = 45;          // 皇冠：接住 45 个
+const G3_CROWN_COMBO = 15;           // 且最高连击 ≥ 15
 const G3_RANKS = [                   // 段位：按本机最高分（纯前端，不需要账号）
   { min: 600, name: "长明灯" },
   { min: 420, name: "金灯" },
@@ -1544,12 +1539,17 @@ function updateG3() {
 
   if (g3Paused) return;
 
-  // 1) 生成：一次只放一个（回合制）。
-  //    之前是"雨点式"同时往下掉好几个，可你一次只能比一个手势，
-  //    同时来两个不同的目标就必漏一个——这等于随机扣命，不是难度。
-  if (now >= g3NextSpawnT && g3Items.length === 0) {
-    // 炸弹比例跟阶段走（阶段越高炸弹越多），不再随时间自己涨
-    g3SpawnItem(random() < g3PhaseInfo().bombChance ? "bomb" : random(GESTURES));
+  // 1) 生成：按固定节拍持续投放，不再"等上一个结束才放下一个"。
+  //    原来的写法，一个目标从出现到落地要 8 秒，这 8 秒里画面上只有它一个，
+  //    所以整局节奏被拖得很慢。现在按节拍来，同屏最多 2～3 个，
+  //    但生成时间是错开的（相隔 1～2 秒），你有时间逐个照、逐个比手势——
+  //    真正不公平的是"同一瞬间齐射两个不同手势"，那个不做。
+  if (now >= g3NextSpawnT) {
+    const ph = g3PhaseInfo();
+    g3NextSpawnT = now + ph.spawnEvery;
+    if (g3Items.length < ph.maxItems) {
+      g3SpawnItem(random() < ph.bombChance ? "bomb" : random(GESTURES));
+    }
   }
 
   // 2) 下落：按真实时间推进（写成 vy/60 的话，帧率一低掉落就会慢得像卡住，
@@ -1616,9 +1616,19 @@ function updateG3Light() {
 
 function g3SpawnItem(type) {
   const speed = height * G3_CFG.fallRatio * g3PhaseInfo().speedMul;
+  // 避开顶部已有的目标：两个影子叠在一起会看不清到底有几个
+  let x = random(90, width - 90);
+  for (let k = 0; k < 10; k++) {
+    let clash = false;
+    for (const it of g3Items) {
+      if (!it.dead && it.y < 220 && abs(it.x - x) < 78) clash = true;
+    }
+    if (!clash) break;
+    x = random(90, width - 90);
+  }
   g3Items.push({
     type,
-    x: random(90, width - 90),
+    x,
     y: -50,
     vy: speed,
     dead: false,
@@ -1671,7 +1681,6 @@ function g3TryCatch(now) {
 
   target.dead = true;
   g3LastCatchT = now;
-  g3NextSpawnT = now + g3PhaseInfo().nextGap;
   g3Combo++;
   g3MaxCombo = max(g3MaxCombo, g3Combo);
   g3Caught++;
@@ -1715,7 +1724,6 @@ function g3LoseLife() {
   g3Lives--;
   g3Combo = 0;
   g3MissT = millis();
-  g3NextSpawnT = millis() + g3PhaseInfo().nextGap;
   if (g3Lives <= 0) {
     g3Lives = 0;
     gameOverReason = "三条命用完了 · 灯灭了";
@@ -2046,10 +2054,10 @@ function drawGame3() {
     textSize(14);
     text("转头 = 移光圈 · 靠近/后仰 = 光圈变大变小", width / 2, height / 2 + 26);
     text("暗处都是一个影子，照亮才知道是目标还是炸弹", width / 2, height / 2 + 50);
-    text("一次只来一个 · 漏掉目标扣 1 条命 · 照到炸弹要马上松手", width / 2, height / 2 + 74);
+    text("会一个接一个地来 · 漏掉目标扣 1 条命 · 照到炸弹要马上松手", width / 2, height / 2 + 74);
     fill(255, 205, 90);
     textSize(13);
-    text("接住 8 / 16 / 25 个 → 三颗星 · 25 个且连击 ≥10 → 皇冠", width / 2, height / 2 + 98);
+    text("接住 12 / 26 / 45 个 → 三颗星 · 45 个且连击 ≥15 → 皇冠", width / 2, height / 2 + 98);
 
     let fMsg, fCol;
     if (!faceOk) {
@@ -2132,7 +2140,7 @@ function drawGameOver3() {
 
   fill(130, 155, 185);
   textSize(12);
-  text("三颗星 8 / 16 / 25 个 · 皇冠要 25 个且最高连击 ≥ 10", width / 2, height / 2 + 58);
+  text("三颗星 12 / 26 / 45 个 · 皇冠要 45 个且最高连击 ≥ 15", width / 2, height / 2 + 58);
 
   btnRetry = { x: width / 2, y: height / 2 + 104, w: 240, h: 54 };
   noStroke();

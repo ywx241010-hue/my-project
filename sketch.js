@@ -1252,14 +1252,16 @@ const G3_CFG = {
   catchGap: 140,            // 连击时两次接住的间隔（毫秒）
   groundH: 56,              // 地面线离底部的高度
   fallRatio: 0.150,         // 下落速度（画布高度的倍数 / 秒），约 6.5 秒落到地面
-  lightBase: 0.30,          // 光圈基准半径（画面短边倍数）
+  lightBase: 0.26,          // 光圈基准半径（画面短边倍数）：原来 0.30，直径占了半个屏，太挡
   zoomMin: 0.78,            // 脸离得最远时光圈缩小到基准的多少
   zoomMax: 1.55,            // 脸离得最近时光圈放大到基准的多少
   sensX: 0.060,             // 鼻尖横向偏移多少算走到最边
-  sensY: 0.050,             // 鼻尖纵向偏移多少算走到最上 / 最下
+  sensY: 0.032,             // 鼻尖纵向偏移多少算走到最上 / 最下（抬头低头幅度本来就比转头小）
   faceSmooth: 0.18,         // 光圈跟随的平滑系数
   zoomSmooth: 0.10,         // 光圈大小变化的平滑系数
-  faceDetectEvery: 130,     // 面部检测间隔（毫秒，约 7fps 就够控制光圈了）：
+  faceDetectEvery: 70,      // 面部检测间隔（毫秒，约 14fps）：
+                            // 原来 130ms（7fps）时，靠近摄像头后鼻尖位移被放大，
+                            // 每 130ms 才更新一次 → 小光圈一顿一顿的，所以提上来
   bombLitFactor: 0.78,      // 炸弹只有进到光圈中心区才算"照到"
   bombGrace: 700,           // 照到炸弹后，给多久把手松开（毫秒）
   targetLitFactor: 1.05,    // 目标进到光圈这个范围就算"照到"（略大于光圈，多给一点反应时间）
@@ -1280,13 +1282,28 @@ const G3_PHASES = [
 const G3_STARS = [12, 26, 45];       // 三颗星分别需要接住多少个
 const G3_CROWN_CAUGHT = 45;          // 皇冠：接住 45 个
 const G3_CROWN_COMBO = 15;           // 且最高连击 ≥ 15
-const G3_RANKS = [                   // 段位：按本机最高分（纯前端，不需要账号）
-  { min: 600, name: "长明灯" },
-  { min: 420, name: "金灯" },
-  { min: 260, name: "银灯" },
-  { min: 120, name: "铜灯" },
-  { min: 0,   name: "木灯" },
+// 段位：三颗星满了就是白银，三星不满是青铜；再往上按接住数量和连击
+const G3_RANK_LIST = [
+  { name: "青铜", color: [200, 150, 95] },
+  { name: "白银", color: [208, 218, 230] },
+  { name: "钻石", color: [127, 212, 255] },
+  { name: "皇冠", color: [255, 209, 102] },
+  { name: "王者", color: [255, 122, 217] },
 ];
+function g3RankIndex() {
+  if (g3StarCount() < 3) return 0;                       // 三星不满 → 青铜
+  if (g3Caught >= 90 && g3MaxCombo >= 30) return 4;      // 王者
+  if (g3Caught >= 75 && g3MaxCombo >= 20) return 3;      // 皇冠
+  if (g3Caught >= 60) return 2;                          // 钻石
+  return 1;                                              // 三星满 → 白银
+}
+function g3RankName() {
+  return G3_RANK_LIST[g3RankIndex()].name;
+}
+function g3RankColor() {
+  const c = G3_RANK_LIST[g3RankIndex()].color;
+  return color(c[0], c[1], c[2]);
+}
 let g3Phase = 0;                     // 当前难度阶段（0..3）
 
 function g3PhaseInfo() {
@@ -1301,11 +1318,6 @@ function g3StarCount() {
 
 function g3HasCrown() {
   return g3Caught >= G3_CROWN_CAUGHT && g3MaxCombo >= G3_CROWN_COMBO;
-}
-
-function g3RankName(score) {
-  for (const r of G3_RANKS) if (score >= r.min) return r.name;
-  return "木灯";
 }
 
 // 接住数量跨过某个阶段线时，升一档（只会升，不会降）
@@ -1509,7 +1521,7 @@ function startGame3() {
   g3Calib = { noseX: 0.5, noseY: 0.5, faceW: 0.2, ready: false, t: 0, readyT: 0 };
   g3Ctrl = { x: 0, y: 0, zoom: 1 };
   g3Light.x = width / 2;
-  g3Light.y = height * 0.44;
+  g3Light.y = height * 0.50;
   g3Light.r = g3BaseLight();
 }
 
@@ -1585,14 +1597,24 @@ function updateG3Calib(now) {
 
 // 光圈：转头 → 左右，抬头低头 → 上下，脸靠近/后仰 → 大小
 function updateG3Light() {
+  // 平滑按真实时间算：固定"每帧 0.18"在帧率掉下来时会追得很慢，
+  // 手感就是"迟钝"；换成按 deltaTime 折算，帧率高低都追得住。
+  const dtSec = min(deltaTime, 100) / 1000;
+  const kPos = 1 - pow(1 - G3_CFG.faceSmooth, dtSec * 60);
+  const kZoom = 1 - pow(1 - G3_CFG.zoomSmooth, dtSec * 60);
+
   if (g3FaceSeen && g3Calib.ready && g3NoseX !== null) {
+    // 脸越靠近摄像头，鼻尖在画面里的位移越被放大——同样的转头，位移更大。
+    // 按脸宽把偏移折回"相对脸的大小"，远近手感才一致；
+    // 不折算的话一凑近，光圈几下就冲到边上卡住，看起来像动不了。
+    const faceScale = constrain(g3Calib.faceW / max(g3FaceW, 0.05), 0.62, 1.25);
     // 摄像头是"面对面"，你往左转头鼻尖在画面里往右 → 取负号，光才跟着你的方向走
-    const tx = constrain(-(g3NoseX - g3Calib.noseX) / G3_CFG.sensX, -1, 1);
-    const ty = constrain((g3NoseY - g3Calib.noseY) / G3_CFG.sensY, -1, 1);
+    const tx = constrain(-(g3NoseX - g3Calib.noseX) * faceScale / G3_CFG.sensX, -1, 1);
+    const ty = constrain((g3NoseY - g3Calib.noseY) * faceScale / G3_CFG.sensY, -1, 1);
     const tz = constrain(g3Calib.faceW / max(g3FaceW, 0.02), G3_CFG.zoomMin, G3_CFG.zoomMax);
-    g3Ctrl.x = lerp(g3Ctrl.x, tx, G3_CFG.faceSmooth);
-    g3Ctrl.y = lerp(g3Ctrl.y, ty, G3_CFG.faceSmooth);
-    g3Ctrl.zoom = lerp(g3Ctrl.zoom, tz, G3_CFG.zoomSmooth);
+    g3Ctrl.x = lerp(g3Ctrl.x, tx, kPos);
+    g3Ctrl.y = lerp(g3Ctrl.y, ty, kPos);
+    g3Ctrl.zoom = lerp(g3Ctrl.zoom, tz, kZoom);
   } else {
     // 没有人脸数据时，光圈停着不动——先由下面的键盘兜底接管
   }
@@ -1608,8 +1630,10 @@ function updateG3Light() {
     g3Ctrl.y = constrain(g3Ctrl.y, -1, 1);
   }
   g3Light.x = width / 2 + g3Ctrl.x * width * 0.40;
-  g3Light.y = height * 0.44 + g3Ctrl.y * height * 0.22;
-  g3Light.r = lerp(g3Light.r, g3BaseLight() * g3Ctrl.zoom, 0.12);
+  // 纵向要走满：原来基准 0.44、幅度只有 0.22，光圈最高只到 0.66 屏高，
+  // 而命线在底部 0.94 屏高，快落地的手势根本照不到 —— 这就是"想往下很困难"
+  g3Light.y = height * 0.50 + g3Ctrl.y * height * 0.34;
+  g3Light.r = lerp(g3Light.r, g3BaseLight() * g3Ctrl.zoom, kZoom);
   g3Light.x = constrain(g3Light.x, g3Light.r * 0.35, width - g3Light.r * 0.35);
   g3Light.y = constrain(g3Light.y, g3Light.r * 0.35, height - g3Light.r * 0.35);
 }
@@ -1799,11 +1823,11 @@ function drawG3Darkness() {
   const maxR = Math.hypot(width, height) * 1.05;
   const r = max(g3Light.r, 40);
   const g = ctx.createRadialGradient(g3Light.x, g3Light.y, max(r * 0.08, 4), g3Light.x, g3Light.y, maxR);
-  const innerStop = constrain((r * 0.72) / maxR, 0.02, 0.85);
-  const edgeStop = constrain(r / maxR, innerStop + 0.02, 0.985);
+  const innerStop = constrain((r * 0.86) / maxR, 0.02, 0.88);
+  const edgeStop = constrain(r / maxR, innerStop + 0.015, 0.985);
   g.addColorStop(0, "rgba(3, 6, 12, 0)");
-  g.addColorStop(innerStop, "rgba(3, 6, 12, 0.06)");
-  g.addColorStop(edgeStop, "rgba(3, 6, 12, 0.86)");
+  g.addColorStop(innerStop, "rgba(3, 6, 12, 0.03)");
+  g.addColorStop(edgeStop, "rgba(3, 6, 12, 0.88)");
   g.addColorStop(1, "rgba(2, 4, 8, 0.90)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
@@ -1884,46 +1908,65 @@ function drawGame3() {
   }
 
   // ——— HUD ———
+  // 先把要显示的数值算好：星星进度、光里光外、运行状态都要塞进面板
+  let litCount = 0, outCount = 0;
+  for (const it of g3Items) {
+    if (it.dead) continue;
+    if (g3Catchable(it)) litCount++; else outCount++;
+  }
+  const fpsNow = Math.round(frameRate());
+  const camOkNow = !!(video && video.elt && video.elt.readyState >= 2);
+  const gotStars = g3StarCount();
+
+  // 左上：分数 + 三颗星。星级是这一局的主线目标，所以放到一眼就能看到的大小
   noStroke();
-  fill(24, 32, 46, 205);
-  rect(14, 12, 205, 114, 14);
+  fill(24, 32, 46, 208);
+  rect(14, 12, 236, 152, 14);
   textAlign(LEFT, TOP);
   fill(255);
-  textSize(18);
-  text("得分 " + g3Score, 30, 22);
+  textSize(19);
+  text("得分 " + g3Score, 28, 20);
   fill(255, 200, 80);
-  textSize(16);
-  text("连击 x" + g3Combo + " · 最高 x" + g3MaxCombo, 30, 50);
-  fill(140, 200, 255);
-  textSize(13);
-  text("接住 " + g3Caught + " 个 · 第 " + (g3Phase + 1) + " 阶段", 30, 74);
-
-  // 星级进度：点亮的星是拿到的，右边皇冠要"接住 25 个且最高连击 ≥10"
-  const gotStars = g3StarCount();
-  textSize(15);
-  for (let i = 0; i < 3; i++) {
-    fill(i < gotStars ? color(255, 205, 90) : color(66, 76, 92));
-    text("★", 30 + i * 20, 93);
-  }
-  fill(g3HasCrown() ? color(255, 205, 90) : color(66, 76, 92));
-  textSize(17);
-  text("♛", 30 + 62, 91);
-
-  // 右上：剩下的命
-  textAlign(RIGHT, TOP);
-  textSize(18);
-  for (let i = 0; i < G3_CFG.lives; i++) {
-    fill(i < g3Lives ? color(255, 110, 120) : color(70, 80, 95));
-    text("♥", width - 24 - i * 24, 16);
-  }
-  fill(120, 145, 178);
   textSize(12);
+  text("连击 x" + g3Combo + " · 最高 x" + g3MaxCombo, 28, 46);
+
+  textSize(28);
+  for (let i = 0; i < 3; i++) {
+    fill(i < gotStars ? color(255, 205, 90) : color(58, 66, 84));
+    text("★", 28 + i * 33, 62);
+  }
+  fill(g3HasCrown() ? color(255, 190, 70) : color(58, 66, 84));
+  textSize(25);
+  text("♛", 134, 65);
+
+  fill(140, 200, 255);
+  textSize(12);
+  text("接住 " + g3Caught + " 个 · 第 " + (g3Phase + 1) + " 阶段", 28, 100);
+  fill(150, 175, 205);
+  text("光里 " + litCount + " · 光外 " + outCount + " 在落", 28, 119);
+  fill(fpsNow < 15 ? color(255, 150, 110) : color(108, 136, 166));
+  textSize(11);
+  text(fpsNow + "帧 · 摄" + (camOkNow ? "✓" : "✗")
+    + " 脸" + (g3FaceSeen ? "✓" : "✗")
+    + " 手" + (hands.length ? "✓" : "✗"), 28, 138);
+
+  // 右上：三颗心（掉血最要紧，做成大号）+ 当前段位
+  textAlign(RIGHT, TOP);
+  textSize(28);
+  for (let i = 0; i < G3_CFG.lives; i++) {
+    fill(i < g3Lives ? color(255, 92, 108) : color(62, 70, 86));
+    text("♥", width - 24 - i * 33, 12);
+  }
+  fill(g3RankColor());
+  textSize(19);
+  text(g3RankName(), width - 24, 50);
+  textSize(11);
   if (g3FaceSeen) {
     fill(140, 255, 160);
-    text("光圈跟随头部", width - 24, 46);
+    text("光圈跟随头部", width - 24, 76);
   } else {
     fill(255, 200, 80);
-    text("未检测到人脸", width - 24, 46);
+    text("未检测到人脸", width - 24, 76);
   }
 
   // 左下：手势状态（复用 PART A 的状态文字与配色）+ 现在该比什么 + 模型到底读到了什么
@@ -1956,27 +1999,6 @@ function drawGame3() {
   textSize(11);
   text("照亮才知是什么 · 炸弹就松手", 30, height - 72);
 
-  // 光里几个 / 外面还有几个在落（避免"明明有东西掉下来却不知道"）
-  let litCount = 0, outCount = 0;
-  for (const it of g3Items) {
-    if (it.dead) continue;
-    if (g3Catchable(it)) litCount++; else outCount++;
-  }
-  fill(150, 175, 205);
-  textAlign(CENTER, TOP);
-  textSize(12);
-  text("光里 " + litCount + " 个 · 光外还有 " + outCount + " 个在落", width / 2, 20);
-
-  // 运行状态（卡不卡、摄像头/两个模型各自有没有在工作，一眼能看出来）
-  const fpsNow = Math.round(frameRate());
-  const camOkNow = !!(video && video.elt && video.elt.readyState >= 2);
-  textSize(11);
-  fill(fpsNow < 15 ? color(255, 150, 110) : color(110, 140, 170));
-  text("帧率 " + fpsNow + " · 摄像头 " + (camOkNow ? "✓" : "✗")
-     + " · 人脸 " + (g3FaceSeen ? "✓" : "✗")
-     + " · 手 " + (hands.length ? "✓" : "✗"),
-       width / 2, 38);
-
   // 摄像头没画面：这是"光圈不动 + 手势不识别"最常见的原因，必须直接说
   if (!camOkNow && g3State === "playing" && !g3Paused) {
     fill(10, 14, 22, 230);
@@ -1990,9 +2012,10 @@ function drawGame3() {
     text("① 只保留一个这个页面的标签，其余关掉（摄像头只能给一个）", width / 2, height / 2 + 8);
     text("② 地址栏左侧的摄像头图标 → 允许 · ③ 刷新后点“开始游戏”", width / 2, height / 2 + 32);
   } else if (fpsNow < 15 && g3State === "playing" && !g3Paused) {
+    textAlign(CENTER, TOP);
     fill(255, 160, 110, 220);
     textSize(12);
-    text("帧率偏低：把浏览器窗口放大一点、关掉别的标签页，并确认笔记本已插电", width / 2, 56);
+    text("帧率偏低：关掉别的标签页、把窗口放大一点", width / 2, height - 232);
   }
 
   // 手不在画面里：直接告诉玩家怎么办（多数"接不到"其实是手没被识别到）
@@ -2052,12 +2075,12 @@ function drawGame3() {
     text(max(ceil(left), 1), width / 2, height / 2 - 24);
     fill(150, 175, 205);
     textSize(14);
-    text("转头 = 移光圈 · 靠近/后仰 = 光圈变大变小", width / 2, height / 2 + 26);
+    text("转头 = 左右移光 · 抬头低头 = 上下移光 · 靠近后仰 = 改大小", width / 2, height / 2 + 26);
     text("暗处都是一个影子，照亮才知道是目标还是炸弹", width / 2, height / 2 + 50);
     text("会一个接一个地来 · 漏掉目标扣 1 条命 · 照到炸弹要马上松手", width / 2, height / 2 + 74);
     fill(255, 205, 90);
     textSize(13);
-    text("接住 12 / 26 / 45 个 → 三颗星 · 45 个且连击 ≥15 → 皇冠", width / 2, height / 2 + 98);
+    text("三颗星 12/26/45 · 三星满＝白银 · 钻石60 · 皇冠75 · 王者90", width / 2, height / 2 + 98);
 
     let fMsg, fCol;
     if (!faceOk) {
@@ -2126,23 +2149,25 @@ function drawGameOver3() {
   textSize(17);
   text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 28);
 
-  // 段位按本机最高分算，存在 localStorage 里：不需要账号，玩家也看不到任何 ID
-  fill(150, 205, 255);
-  textSize(15);
-  text("本局 " + g3RankName(g3Score) + " · 本机最高 " + best.g3 + "（" + g3RankName(best.g3) + "）",
-       width / 2, height / 2 + 2);
+  // 段位：这一局的成绩直接换算（三星满＝白银，往上按接住数量和连击）
+  fill(g3RankColor());
+  textSize(21);
+  text("本局段位 · " + g3RankName(), width / 2, height / 2 + 2);
+  fill(150, 175, 205);
+  textSize(13);
+  text("本机最高 " + best.g3 + " 分", width / 2, height / 2 + 30);
 
   if (lastNewRecord === 3) {
     fill(255, 200, 80);
-    textSize(18);
-    text("★ 新纪录！", width / 2, height / 2 + 30);
+    textSize(17);
+    text("★ 新纪录！", width / 2, height / 2 + 54);
   }
 
   fill(130, 155, 185);
   textSize(12);
-  text("三颗星 12 / 26 / 45 个 · 皇冠要 45 个且最高连击 ≥ 15", width / 2, height / 2 + 58);
+  text("三颗星 12 / 26 / 45 个 · 三星满＝白银 · 60 钻石 · 75 皇冠 · 90 王者", width / 2, height / 2 + 80);
 
-  btnRetry = { x: width / 2, y: height / 2 + 104, w: 240, h: 54 };
+  btnRetry = { x: width / 2, y: height / 2 + 122, w: 240, h: 54 };
   noStroke();
   fill(63, 168, 232);
   rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 27);

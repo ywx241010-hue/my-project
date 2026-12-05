@@ -218,8 +218,8 @@ function handStatusText(i) {
 function handStatusColor(i) {
   if (i < 0 || i >= hands.length) return color(150, 170, 190);
   const score = handScores[i] || 0;
-  if (score < 0.45) return color(255, 200, 80);
-  if (handGestures[i] !== "none") return color(140, 255, 160);
+  if (score < 0.45) return color(234, 190, 92);
+  if (handGestures[i] !== "none") return color(150, 210, 130);
   return color(255, 160, 100);
 }
 
@@ -301,7 +301,7 @@ function drawStatusBar(txt, col, cx) {
   textSize(17);
   const w = textWidth(txt) + 40;
   noStroke();
-  fill(10, 16, 26, 170);
+  fill(30, 24, 17, 176);
   rect(cx - w / 2, height - 76, w, 40, 20);
   fill(col);
   text(txt, cx, height - 56);
@@ -313,9 +313,9 @@ function drawGestureRing(x, y, r, g, side, col) {
   push();
   textAlign(CENTER, CENTER);
   noStroke();
-  fill(30, 40, 56, 235);
+  fill(48, 40, 30, 236);
   circle(x, y, r * 2);
-  stroke(col || color(63, 168, 232));
+  stroke(col || color(222, 168, 62));
   strokeWeight(4);
   noFill();
   circle(x, y, r * 2);
@@ -323,13 +323,13 @@ function drawGestureRing(x, y, r, g, side, col) {
   fill(255);
   textSize(r * 1.0);
   text(GESTURE_EMOJI[g], x, y - r * 0.06);
-  fill(150, 175, 205);
+  fill(190, 178, 158);
   textSize(r * 0.2);
   text(GESTURE_NAMES[g], x, y + r * 0.6);
   if (side) {
-    fill(63, 168, 232);
+    fill(222, 168, 62);
     rect(x - 50, y - r - 26, 100, 28, 14);
-    fill(16, 22, 32);
+    fill(40, 32, 24);
     textSize(15);
     text(side, x, y - r - 12);
   }
@@ -341,9 +341,9 @@ let btnRetry = { x: 0, y: 0, w: 240, h: 58 };
 
 // ============ 公共基础 1.8：屏幕边缘氛围光（任务反馈） ============
 // 绿色：做对了 · 橙色：未识别到（没检测到手 / 手势不标准）· 红色：识别到了但做错
-const GLOW_GREEN = { r: 80, g: 255, b: 140, a: 0.6 };
+const GLOW_GREEN = { r: 130, g: 200, b: 110, a: 0.55 };
 const GLOW_ORANGE = { r: 255, g: 170, b: 80, a: 0.45 };
-const GLOW_RED = { r: 255, g: 90, b: 90, a: 0.52 };
+const GLOW_RED = { r: 228, g: 96, b: 70, a: 0.5 };
 
 // 当前应该显示什么颜色的氛围光（null = 不发光）
 function currentGlow() {
@@ -458,18 +458,14 @@ let currentGame = 0;       // 0 = 选择界面, 1 = 游戏一·照做, 2 = 游�
 function setup() {
   createCanvas(windowWidth, windowHeight);
   pixelDensity(1);
-  select("#start").mouseClicked(startExperience);
-  select("#btn1").mouseClicked(startGame1);
-  select("#btn2").mouseClicked(startGame2);
-  select("#btn3").mouseClicked(startGame3);
-  // 从"选择游戏"退回封面（摄像头保持开着，再点开始可以立刻回到这里）
-  select("#backHome").mouseClicked(backToIntro);
-  // 弹窗：玩法指南 / 设置（封面和菜单两处按钮共用同一套开关）
+  // 封面就是选游戏的地方：三张卡各进各的
+  select("#btn1").mouseClicked(() => startExperience(1));
+  select("#btn2").mouseClicked(() => startExperience(2));
+  select("#btn3").mouseClicked(() => startExperience(3));
+  // 弹窗：玩法指南 / 设置
   select("#guideOpen").mouseClicked(openGuide);
-  select("#guideOpen2").mouseClicked(openGuide);
   select("#guideClose").mouseClicked(closeGuide);
   select("#settingsOpen").mouseClicked(openSettings);
-  select("#settingsOpen2").mouseClicked(openSettings);
   select("#settingsClose").mouseClicked(closeSettings);
   // 音量滑块（原生 input 事件，拖动时实时生效并立即更新百分比标签）
   const vol = document.getElementById("volSlider");
@@ -491,14 +487,9 @@ function setup() {
   loadFaceLandmarker();
 }
 
-function startExperience() {
-  if (started) {
-    // 摄像头和模型已在跑，直接显示"选择游戏"界面
-    // （从菜单退回封面后再点开始会走到这里，必须再把封面收起来，否则封面压在菜单上面）
-    select("#intro").hide();
-    showMenu();
-    return;
-  }
+// 摄像头只在第一次用到时打开；已经开着就直接返回
+function ensureCamera() {
+  if (started) return true;
   setStatus("正在打开摄像头，请在浏览器弹窗中点击“允许”…");
   // 声音初始化失败不影响摄像头（例如无音频设备的环境）；用户点击是解锁音频的时机
   try { initAudio(); } catch (e) {}
@@ -510,34 +501,37 @@ function startExperience() {
   } catch (e) {
     console.error("createCapture failed:", e);
     setStatus("摄像头打开失败：请用 Live Server 打开本页（直接双击文件时浏览器会禁用摄像头）");
-    return;
+    return false;
   }
-  select("#intro").hide();
   started = true;
-  // 模型在页面打开时已预加载（setup 里调用），就绪后自动开始识别；
-  // 先进"选择游戏"界面，选好游戏再开始。
-  showMenu();
+  return true;
 }
 
-// 显示 / 隐藏"选择游戏"界面
+// 封面上的入口：没传参数时（点"开始游戏"大按钮）默认进游戏一
+function startExperience(gameNo) {
+  if (!ensureCamera()) return;
+  select("#intro").hide();
+  if (gameNo === 2) startGame2();
+  else if (gameNo === 3) startGame3();
+  else startGame1();
+}
+
+// 退回封面（封面就是选游戏的地方，摄像头不关，再点能立刻进）
 function showMenu() {
   gameState = "menu";
   currentGame = 0;
-  // 游戏二自动打开的摄像头画面，回菜单时收回去（玩家自己按 V 开的不会被关）
+  // 游戏二自动打开的摄像头画面，回封面时收回去（玩家自己按 V 开的不会被关）
   if (g2AutoCamera) { showCamera = false; g2AutoCamera = false; }
-  refreshBestDom();                     // 每次回到菜单都刷新最佳纪录
-  select("#menu").style("display", "flex");
+  refreshBestDom();
+  select("#intro").style("display", "flex");
 }
 
 function hideMenu() {
-  select("#menu").style("display", "none");
+  select("#intro").hide();
 }
 
-// 退回封面：只切换界面，摄像头不关（再点"开始游戏"会直接回到这个菜单，不用重新授权）
 function backToIntro() {
-  if (g2AutoCamera) { showCamera = false; g2AutoCamera = false; }
-  select("#menu").style("display", "none");
-  select("#intro").style("display", "flex");
+  showMenu();
 }
 
 // ============ 准备页 ============
@@ -547,6 +541,7 @@ let readyHoldStart = 0;     // 手停在框里的起始时间（0 = 现在框里
 let readyInBoxes = [];      // 每个框里有没有手，用来分别给框上色
 
 function enterReady() {
+  if (!ensureCamera()) return;
   gameState = "ready";
   hideMenu();
   readyHoldStart = 0;
@@ -593,7 +588,7 @@ function beginCurrentGame() {
 
 function drawReady() {
   const now = millis();
-  background(11, 15, 20);
+  background(24, 20, 15);
   // 摄像头铺满屏幕（镜像，和游戏里一致）
   if (video && video.elt.readyState >= 2) {
     const vw = video.elt.videoWidth || 640;
@@ -612,16 +607,16 @@ function drawReady() {
 
   // 整屏压暗，再把框内提亮一点（框外的房间暗下去，手才显眼）
   noStroke();
-  fill(8, 11, 16, 108);
+  fill(26, 21, 15, 112);
   rect(0, 0, width, height);
 
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
     const got = ok || readyInBoxes[i];
-    fill(255, 255, 255, got ? 34 : 20);
+    fill(255, 246, 226, got ? 34 : 20);
     rect(b.x, b.y, b.w, b.h, 14);
     // 四角括号：青 = 还没看到手，绿 = 这只手已经就位
-    const c = got ? [110, 231, 168] : [95, 216, 196];
+    const c = got ? [110, 200, 110] : [232, 108, 84];
     const L = 34;
     noFill();
     stroke(c[0], c[1], c[2]);
@@ -640,10 +635,10 @@ function drawReady() {
   // 标题与说明（放在框上方，离框留一点空）
   const topY = boxes[0].y;
   textAlign(CENTER, BOTTOM);
-  fill(244, 248, 250);
+  fill(250, 244, 230);
   textSize(two ? 24 : 26);
   text(ok ? "开始！" : (two ? "两人各站一边，各举一只手" : "把手举进框里"), width / 2, topY - 54);
-  fill(150, 170, 185);
+  fill(202, 188, 166);
   textSize(14);
   text(ok ? "马上开始…" : (two ? "看画面里能看到自己的手，就站好了" : "退后一步，让画面能看到手肘以上"), width / 2, topY - 32);
 
@@ -654,18 +649,18 @@ function drawReady() {
     const px = width / 2 - pw / 2;
     const py = boxes[0].y + boxes[0].h + 30;
     noStroke();
-    fill(255, 255, 255, 32);
+    fill(250, 244, 230, 36);
     rect(px, py, pw, 5, 3);
-    fill(110, 231, 168);
+    fill(110, 200, 110);
     rect(px, py, pw * p, 5, 3);
   }
 
   // 底部提示
   noStroke();
-  fill(120, 136, 152);
+  fill(176, 164, 144);
   textSize(13);
   textAlign(CENTER, CENTER);
-  text("空格 直接开始   ·   M 返回菜单" + (cameraOk ? "" : "   ·   正在打开摄像头…"), width / 2, height - 34);
+  text("空格 直接开始   ·   M 返回封面" + (cameraOk ? "" : "   ·   正在打开摄像头…"), width / 2, height - 34);
 }
 
 // ============ 游戏二 "快手 PK"（双人）============
@@ -1036,7 +1031,7 @@ function drawGame2() {
 
   // 压暗摄像头画面：不然人脸占了半屏，比分和提示根本看不清
   noStroke();
-  fill(12, 17, 26, 100);
+  fill(32, 26, 19, 104);
   rect(0, 0, width, height);
 
   // 左右两半各自的阵营底色（很淡，用来分清谁站哪边）
@@ -1057,30 +1052,30 @@ function drawGame2() {
   text(g2pScoreL, midX - 190, 10);
   fill(255, 185, 110); textSize(42);
   text(g2pScoreR, midX + 190, 10);
-  fill(150, 175, 205); textSize(12);
+  fill(190, 178, 158); textSize(12);
   text("左边玩家", midX - 190, 60);
   text("右边玩家", midX + 190, 60);
 
-  fill(leftTime <= 10 ? color(255, 110, 110) : color(255)); textSize(30);
+  fill(leftTime <= 10 ? color(240, 130, 100) : color(255)); textSize(30);
   text(ceil(leftTime), midX, 14);
-  fill(150, 175, 205); textSize(12);
+  fill(190, 178, 158); textSize(12);
   text("秒", midX, 50);
 
   // 两边各自的目标：第 1 段中间一个大圈，第 2 段左蓝右橙两个小圈
   textAlign(CENTER, CENTER);
   if (g2pPhase === 1) {
     drawGestureRing(midX, 140, 62, g2pTargetL, null, null);
-    fill(140, 200, 255); textSize(13);
+    fill(222, 168, 62); textSize(13);
     text("两边都做这个 · 第 1 段", midX, 218);
   } else {
     const cL = color(63, 168, 232);
     const cR = color(255, 170, 90);
     drawGestureRing(midX * 0.5, 140, 52, g2pTargetL, null, cL);
     drawGestureRing(midX * 1.5, 140, 52, g2pTargetR, null, cR);
-    fill(150, 175, 205); textSize(13);
+    fill(190, 178, 158); textSize(13);
     text("蓝圈 · 做这个", midX * 0.5, 204);
     text("橙圈 · 做这个", midX * 1.5, 204);
-    fill(255, 200, 120); textSize(13);
+    fill(234, 190, 92); textSize(13);
     text("第 2 段 · 各出各的题", midX, 226);
   }
 
@@ -1140,7 +1135,7 @@ function g2pDrawSide(cx, side) {
   if (now - flashT < 450) {
     const a = (flashOk ? 52 : 40) * (1 - (now - flashT) / 450);
     noStroke();
-    fill(flashOk ? color(80, 255, 140, a) : color(255, 90, 90, a));
+    fill(flashOk ? color(80, 255, 140, a) : color(240, 120, 90, a));
     rect(isL ? 0 : width / 2, 0, width / 2, height);
   }
 
@@ -1156,14 +1151,14 @@ function g2pDrawSide(cx, side) {
     fill(255); textSize(66);
     text(GESTURE_EMOJI[g], cx, cy);
   }
-  fill(150, 175, 205); textSize(16);
+  fill(190, 178, 158); textSize(16);
   text(g === "none" ? "把手放进这一侧" : GESTURE_NAMES[g], cx, cy + 56);
 
   if (res === "ok") {
     fill(120, 255, 160); textSize(26);
     text("✓ +1", cx, cy + 100);
   } else if (res === "bad") {
-    fill(255, 110, 110); textSize(24);
+    fill(240, 130, 100); textSize(24);
     text("✗ 做错了", cx, cy + 100);
   } else {
     if (g !== "none") {
@@ -1181,14 +1176,14 @@ function drawGameOver2() {
   textAlign(CENTER, CENTER);
   const lWin = g2pScoreL > g2pScoreR;
   const rWin = g2pScoreR > g2pScoreL;
-  fill(lWin || rWin ? color(140, 255, 160) : color(255, 200, 80)); textSize(42);
+  fill(lWin || rWin ? color(150, 210, 130) : color(234, 190, 92)); textSize(42);
   text(lWin ? "左边赢了！" : rWin ? "右边赢了！" : "平局！", width / 2, height / 2 - 160);
   fill(255); textSize(58);
   text(g2pScoreL + " : " + g2pScoreR, width / 2, height / 2 - 82);
-  fill(150, 175, 205); textSize(15);
+  fill(190, 178, 158); textSize(15);
   text("左边玩家 : 右边玩家", width / 2, height / 2 - 30);
-  if (lastNewRecord === 2) { fill(255, 200, 80); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 + 6); }
-  fill(150, 175, 205); textSize(15);
+  if (lastNewRecord === 2) { fill(234, 190, 92); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 + 6); }
+  fill(190, 178, 158); textSize(15);
   text("规则：跟着屏幕做一样的手势 · 做错这轮该边就废了", width / 2, height / 2 + 44);
   // 重新挑战按钮（可点击，也可按 R）
   btnRetry = { x: width / 2, y: height / 2 + 108, w: 240, h: 58 };
@@ -1197,8 +1192,8 @@ function drawGameOver2() {
   rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 29);
   fill(16, 22, 32); textSize(20);
   text("重新挑战", btnRetry.x, btnRetry.y);
-  fill(150, 175, 205); textSize(15);
-  text("按 R 重玩 · 按 M 返回选择游戏", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
+  fill(190, 178, 158); textSize(15);
+  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
   pop();
 }
 
@@ -1415,11 +1410,11 @@ function drawG1Target() {
 function drawG1Hit(x, cy, r, t) {
   push();
   noFill();
-  stroke(140, 255, 160, 235 * (1 - t));
+  stroke(150, 210, 130, 235 * (1 - t));
   strokeWeight(1 + 6 * (1 - t));
   ellipse(x, cy, (r * 2 + 10) * (1 + 0.2 * t));
   noStroke();
-  fill(140, 255, 160, 255 * (1 - t * 0.85));
+  fill(150, 210, 130, 255 * (1 - t * 0.85));
   textAlign(CENTER, CENTER);
   textSize(38);
   text("✓", x + r * 0.74, cy - r * 0.74);
@@ -1438,9 +1433,9 @@ function drawGame1() {
     // 关卡开始画面：大字标题 + 规则提示
     fill(255); textSize(42);
     text("第 " + (g1Level + 1) + " / " + G1_LEVELS.length + " 关", width / 2, height / 2 - 150);
-    fill(150, 175, 205); textSize(20);
+    fill(190, 178, 158); textSize(20);
     text(lv.label + "模式 · 共 " + G1_TOTAL + " 个手势 · 做对 " + lv.need + " 个过关", width / 2, height / 2 - 96);
-    fill(255, 200, 80); textSize(18);
+    fill(234, 190, 92); textSize(18);
     text(lv.mirror ? "左右互换：左边圈用右手做，右边圈用左手做" : "屏幕显示手势 → 你做出相同的手势", width / 2, height / 2 - 48);
     fill(255); textSize(20);
     text("总分 " + g1Score, width / 2, height / 2 + 4);
@@ -1449,28 +1444,28 @@ function drawGame1() {
 
   // 顶部 HUD：左侧信息面板（关卡 / 做对 / 总分 / 连对）
   noStroke();
-  fill(24, 32, 46, 205);
+  fill(46, 38, 28, 214);
   rect(14, 12, 215, 112, 14);
   textAlign(LEFT, TOP);
   fill(255); textSize(18);
   text("第 " + (g1Level + 1) + " / " + G1_LEVELS.length + " 关 · " + lv.label, 30, 20);
-  fill(140, 255, 160); textSize(16);
+  fill(150, 210, 130); textSize(16);
   text("做对 " + g1Correct + " / " + G1_TOTAL, 30, 48);
   fill(255); textSize(16);
   text("总分 " + g1Score, 30, 74);
-  fill(g1Streak >= 3 ? color(255, 200, 80) : color(150, 175, 205)); textSize(16);
+  fill(g1Streak >= 3 ? color(234, 190, 92) : color(190, 178, 158)); textSize(16);
   text(g1Streak >= 2 ? "连对 x" + g1Streak : "连对 —", 30, 100);
 
   // 中央倒计时条 + 数字（最后 1 秒变红并轻微跳动，让人一眼知道没时间了）
   const frac = constrain(g1TimeLeft / g1TimeTotal, 0, 1);
   const urgent = g1State === "doing" && g1TimeLeft <= 1.2;
   noStroke();
-  fill(50, 70, 100);
+  fill(74, 62, 46);
   rect(width / 2 - 150, 16, 300, 8);
-  fill(urgent ? color(255, 90, 90) : (frac > 0.3 ? color(63, 168, 232) : color(220, 80, 80)));
+  fill(urgent ? color(240, 120, 90) : (frac > 0.3 ? color(222, 168, 62) : color(220, 80, 80)));
   rect(width / 2 - 150, 16, 300 * frac, 8);
   textAlign(CENTER, TOP);
-  fill(urgent ? color(255, 110, 110) : color(255));
+  fill(urgent ? color(240, 130, 100) : color(255));
   textSize(urgent ? 32 + sin(millis() / 55) * 3 : 28);
   text(max(ceil(g1TimeLeft), 0), width / 2, 30);
 
@@ -1479,7 +1474,7 @@ function drawGame1() {
     const px = width / 2 - (G1_TOTAL - 1) * 13 + i * 26;
     const py = 80;
     if (g1Marks[i] === "ok") {
-      noStroke(); fill(140, 255, 160); circle(px, py, 13);
+      noStroke(); fill(150, 210, 130); circle(px, py, 13);
     } else if (g1Marks[i] === "miss") {
       noStroke(); fill(88, 98, 114); circle(px, py, 13);
     } else {
@@ -1495,14 +1490,14 @@ function drawGame1() {
   const justSuccess = millis() - g1MsgT < 1300 && g1Msg.indexOf("正确") === 0;
   if (lv.hands === 1) {
     if (justSuccess) {
-      drawStatusBar("匹配成功 " + g1Msg, color(140, 255, 160));
+      drawStatusBar("匹配成功 " + g1Msg, color(150, 210, 130));
     } else {
       drawStatusBar("识别： " + handStatusText(0), handStatusColor(0));
     }
   } else {
     if (justSuccess) {
-      drawStatusBar("左：匹配成功", color(140, 255, 160), width / 2 - 170);
-      drawStatusBar("右：匹配成功", color(140, 255, 160), width / 2 + 170);
+      drawStatusBar("左：匹配成功", color(150, 210, 130), width / 2 - 170);
+      drawStatusBar("右：匹配成功", color(150, 210, 130), width / 2 + 170);
     } else {
       const idxL = handSides.indexOf("Left");
       const idxR = handSides.indexOf("Right");
@@ -1513,19 +1508,19 @@ function drawGame1() {
 
   // 成功/提示反馈（短暂显示，不持续闪烁）
   if (millis() - g1MsgT < 1300 && g1State !== "result") {
-    fill(140, 255, 160); textSize(22);
+    fill(150, 210, 130); textSize(22);
     text(g1Msg, width / 2, height / 2 + 104);
   }
 
   // 过关这一幕：中央大字 + 奖励 + 下一关预告（1.7 秒后自动进下一关）
   if (g1State === "result") {
-    fill(140, 255, 160); textSize(48);
+    fill(150, 210, 130); textSize(48);
     text("过关！", width / 2, height / 2 - 110);
-    fill(255, 200, 80); textSize(24);
+    fill(234, 190, 92); textSize(24);
     text("+20 奖励", width / 2, height / 2 - 50);
     fill(255); textSize(20);
     text("总分 " + g1Score, width / 2, height / 2 - 6);
-    fill(180, 200, 225); textSize(18);
+    fill(204, 192, 172); textSize(18);
     const nx = G1_LEVELS[g1Level + 1];
     text(nx ? ("下一关：" + nx.label + " · 每个 " + nx.time + " 秒")
              : ("全部 " + G1_LEVELS.length + " 关完成"),
@@ -1540,18 +1535,18 @@ function drawGameOver1() {
   rect(0, 0, width, height);
   textAlign(CENTER, CENTER);
   if (g1State === "win") {
-    fill(140, 255, 160); textSize(44);
+    fill(150, 210, 130); textSize(44);
     text("通关！全部完成", width / 2, height / 2 - 150);
     fill(230, 240, 255); textSize(22);
     text("总分 " + g1Score + " · " + G1_LEVELS.length + " 关全过", width / 2, height / 2 - 96);
-    if (lastNewRecord === 1) { fill(255, 200, 80); textSize(24); text("★ 新纪录！", width / 2, height / 2 - 54); }
+    if (lastNewRecord === 1) { fill(234, 190, 92); textSize(24); text("★ 新纪录！", width / 2, height / 2 - 54); }
   } else {
-    fill(255, 110, 110); textSize(44);
+    fill(240, 130, 100); textSize(44);
     text("本关失败", width / 2, height / 2 - 170);
     fill(230, 240, 255); textSize(20);
     text("第 " + (g1Level + 1) + " 关做对 " + g1Correct + "/" + G1_TOTAL + " 个（需要 " + G1_LEVELS[g1Level].need + " 个）", width / 2, height / 2 - 112);
     text("总分 " + g1Score, width / 2, height / 2 - 78);
-    if (lastNewRecord === 1) { fill(255, 200, 80); textSize(24); text("★ 新纪录！", width / 2, height / 2 - 44); }
+    if (lastNewRecord === 1) { fill(234, 190, 92); textSize(24); text("★ 新纪录！", width / 2, height / 2 - 44); }
   }
   // 重新挑战按钮（可点击，也可按 R）
   btnRetry = { x: width / 2, y: height / 2 + 40, w: 240, h: 58 };
@@ -1560,13 +1555,13 @@ function drawGameOver1() {
   rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 29);
   fill(16, 22, 32); textSize(20);
   text("重新挑战", btnRetry.x, btnRetry.y);
-  fill(150, 175, 205); textSize(15);
-  text("按 R 重玩 · 按 M 返回选择游戏", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
+  fill(190, 178, 158); textSize(15);
+  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
   pop();
 }
 
 function draw() {
-  background(20, 26, 34);
+  background(26, 21, 16);
   // 设置面板的实时状态每 20 帧刷新一次（面板关闭时函数内部直接跳过，不写 DOM）
   if (frameCount % 20 === 0) updateSettingsPanel(false);
   if (!started) return;
@@ -1645,7 +1640,7 @@ function drawFaceDebug() {
     textSize(11);
     text("鼻尖 (" + mx.toFixed(0) + "," + my.toFixed(0) + ")", x + 4, y + h - 5);
   } else {
-    fill(255, 200, 80);
+    fill(234, 190, 92);
     textSize(12);
     text(g3FaceSeen ? "等待鼻尖数据…" : "未检测到人脸", x + 8, y + h / 2);
   }
@@ -2275,7 +2270,7 @@ function drawG3Item(it, mode) {
     noFill();
     circle(0, 0, 52);
     noStroke();
-    fill(138, 160, 186, 160);
+    fill(162, 150, 130, 160);
     textAlign(CENTER, CENTER);
     textSize(20);
     text("?", 0, 1);
@@ -2311,7 +2306,7 @@ function drawG3Item(it, mode) {
     fill(255);
     textSize(32);
     text(GESTURE_EMOJI[it.type], 0, -8);
-    fill(150, 175, 205);
+    fill(190, 178, 158);
     textSize(12);
     text(GESTURE_NAMES[it.type], 0, 24);
   }
@@ -2356,11 +2351,11 @@ function drawGame3() {
 
   // 地面 = 命线（变量名不能叫 line：会把 p5 的 line() 函数遮住）
   const groundLineY = g3GroundY();
-  stroke(70, 100, 140, 90);
+  stroke(122, 102, 80, 90);
   strokeWeight(2);
   line(0, groundLineY, width, groundLineY);
   noStroke();
-  fill(90, 120, 155);
+  fill(142, 122, 98);
   textSize(12);
   textAlign(LEFT, BOTTOM);
   text("命线 · 落到这里扣 1 条命", 34, groundLineY - 8);
@@ -2380,11 +2375,11 @@ function drawGame3() {
   for (const it of g3Items) {
     if (it.dead) continue;
     // 刻度也统一成中性色：知道"这一段会掉东西"，但不知道掉的是什么
-    stroke(126, 152, 184, 180);
+    stroke(152, 140, 120, 180);
     strokeWeight(3);
     line(it.x, groundLineY - 7, it.x, groundLineY + 9);
     noStroke();
-    fill(126, 152, 184, 110);
+    fill(150, 138, 120, 110);
     triangle(it.x, groundLineY + 12, it.x - 6, groundLineY + 22, it.x + 6, groundLineY + 22);
   }
 
@@ -2392,7 +2387,7 @@ function drawGame3() {
   for (const it of g3Items) {
     if (!g3IsLit(it)) continue;
     noFill();
-    stroke(it.type === "bomb" ? color(255, 120, 100, 120) : color(140, 235, 255, 110));
+    stroke(it.type === "bomb" ? color(255, 120, 100, 120) : color(236, 192, 96, 130));
     strokeWeight(1.5);
     circle(it.x, it.y, 96 + 6 * sin(millis() / 180 + it.wob));
   }
@@ -2421,31 +2416,31 @@ function drawGame3() {
 
   // 左上：分数 + 三颗星。星级是这一局的主线目标，所以放到一眼就能看到的大小
   noStroke();
-  fill(24, 32, 46, 208);
+  fill(46, 38, 28, 214);
   rect(14, 12, 236, 152, 14);
   textAlign(LEFT, TOP);
   fill(255);
   textSize(19);
   text("得分 " + g3Score, 28, 20);
-  fill(255, 200, 80);
+  fill(234, 190, 92);
   textSize(12);
   text("连击 x" + g3Combo + " · 最高 x" + g3MaxCombo, 28, 46);
 
   textSize(28);
   for (let i = 0; i < 3; i++) {
-    fill(i < gotStars ? color(255, 205, 90) : color(58, 66, 84));
+    fill(i < gotStars ? color(255, 205, 90) : color(84, 74, 60));
     text("★", 28 + i * 33, 62);
   }
-  fill(g3HasCrown() ? color(255, 190, 70) : color(58, 66, 84));
+  fill(g3HasCrown() ? color(255, 190, 70) : color(84, 74, 60));
   textSize(25);
   text("♛", 134, 65);
 
-  fill(140, 200, 255);
+  fill(222, 168, 62);
   textSize(12);
   text("接住 " + g3Caught + " 个 · 第 " + (g3Phase + 1) + " 阶段", 28, 100);
-  fill(150, 175, 205);
+  fill(190, 178, 158);
   text("光里 " + litCount + " · 光外 " + outCount + " 在落", 28, 119);
-  fill(fpsNow < 15 ? color(255, 150, 110) : color(108, 136, 166));
+  fill(fpsNow < 15 ? color(255, 150, 110) : color(152, 140, 120));
   textSize(11);
   text(fpsNow + "帧 · 摄" + (camOkNow ? "✓" : "✗")
     + " 脸" + (g3FaceSeen ? "✓" : "✗")
@@ -2455,7 +2450,7 @@ function drawGame3() {
   textAlign(RIGHT, TOP);
   textSize(28);
   for (let i = 0; i < G3_CFG.lives; i++) {
-    fill(i < g3Lives ? color(255, 92, 108) : color(62, 70, 86));
+    fill(i < g3Lives ? color(255, 92, 108) : color(84, 74, 60));
     text("♥", width - 24 - i * 33, 12);
   }
   fill(g3RankColor());
@@ -2463,16 +2458,16 @@ function drawGame3() {
   text(g3RankName(), width - 24, 50);
   textSize(11);
   if (g3FaceSeen) {
-    fill(140, 255, 160);
+    fill(150, 210, 130);
     text("光圈跟随头部", width - 24, 76);
   } else {
-    fill(255, 200, 80);
+    fill(234, 190, 92);
     text("未检测到人脸", width - 24, 76);
   }
 
   // 左下：手势状态（复用 PART A 的状态文字与配色）+ 现在该比什么 + 模型到底读到了什么
   noStroke();
-  fill(24, 32, 46, 205);
+  fill(46, 38, 28, 214);
   rect(14, height - 176, 268, 126, 14);
   textAlign(LEFT, TOP);
   fill(255);
@@ -2487,7 +2482,7 @@ function drawGame3() {
     const raw = handRawGestures[playerHandIdx] || "None";
     rawLine = "模型读到：" + raw + " " + (handScores[playerHandIdx] || 0).toFixed(2);
   }
-  fill(150, 175, 205);
+  fill(190, 178, 158);
   textSize(11);
   text(rawLine, 30, height - 122);
   // 光里现在需要哪个手势（大字，扫一眼就知道该比什么，不用等它慢慢显形）
@@ -2522,19 +2517,19 @@ function drawGame3() {
   // 手不在画面里：直接告诉玩家怎么办（多数"接不到"其实是手没被识别到）
   if (hands.length === 0 && g3State === "playing" && !g3Paused) {
     textAlign(CENTER, CENTER);
-    fill(255, 200, 80, 220);
+    fill(234, 190, 92, 220);
     textSize(15);
     text("举起一只手放进画面（按 C 可看识别线）", width / 2, height - 216);
   } else if (hands.length && playerGesture === "none" && g3State === "playing") {
     textAlign(CENTER, CENTER);
-    fill(255, 200, 80, 220);
+    fill(234, 190, 92, 220);
     textSize(15);
     text("照到了，但手势还没被认成石头 / 剪刀 / 布，再比清楚一点", width / 2, height - 216);
   }
 
   // 反馈文字
   if (g3Msg && millis() - g3MsgT < 1200) {
-    fill(g3Msg.indexOf("接住") === 0 ? color(140, 255, 160) : color(255, 170, 90));
+    fill(g3Msg.indexOf("接住") === 0 ? color(150, 210, 130) : color(255, 170, 90));
     textAlign(CENTER, CENTER);
     textSize(18);
     text(g3Msg, width / 2, height / 2 - 70);
@@ -2574,7 +2569,7 @@ function drawGame3() {
     fill(255);
     textSize(54);
     text(max(ceil(left), 1), width / 2, height / 2 - 24);
-    fill(150, 175, 205);
+    fill(190, 178, 158);
     textSize(14);
     text("转头 = 左右移光 · 抬头低头 = 上下移光 · 靠近后仰 = 改大小", width / 2, height / 2 + 26);
     text("暗处都是一个影子，照亮才知道是目标还是炸弹", width / 2, height / 2 + 50);
@@ -2589,10 +2584,10 @@ function drawGame3() {
       fCol = color(255, 180, 120);
     } else if (g3FaceSeen) {
       fMsg = g3Calib.ready ? "人脸已检测到 · 头部控制已生效" : "人脸已检测到 · 正在记录基准姿势…";
-      fCol = color(140, 255, 160);
+      fCol = color(150, 210, 130);
     } else {
       fMsg = "尚未检测到人脸 · 可先用键盘 ←→↑↓ 移光试玩";
-      fCol = color(255, 200, 80);
+      fCol = color(234, 190, 92);
     }
     fill(fCol);
     textSize(13);
@@ -2601,9 +2596,9 @@ function drawGame3() {
 
   // 脸丢了暂停
   if (g3Paused) {
-    fill(8, 12, 20, 180);
+    fill(26, 21, 15, 184);
     rect(0, height / 2 - 45, width, 90);
-    fill(255, 200, 80);
+    fill(234, 190, 92);
     textAlign(CENTER, CENTER);
     textSize(22);
     text("脸丢了 · 游戏暂停", width / 2, height / 2 - 6);
@@ -2646,7 +2641,7 @@ function drawGameOver3() {
   fill(230, 240, 255);
   textSize(19);
   text("得分 " + g3Score + " · 接住 " + g3Caught + " 个", width / 2, height / 2 - 56);
-  fill(255, 200, 80);
+  fill(234, 190, 92);
   textSize(17);
   text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 28);
 
@@ -2654,12 +2649,12 @@ function drawGameOver3() {
   fill(g3RankColor());
   textSize(21);
   text("本局段位 · " + g3RankName(), width / 2, height / 2 + 2);
-  fill(150, 175, 205);
+  fill(190, 178, 158);
   textSize(13);
   text("本机最高 " + best.g3 + " 分", width / 2, height / 2 + 30);
 
   if (lastNewRecord === 3) {
-    fill(255, 200, 80);
+    fill(234, 190, 92);
     textSize(17);
     text("★ 新纪录！", width / 2, height / 2 + 54);
   }
@@ -2675,9 +2670,9 @@ function drawGameOver3() {
   fill(16, 22, 32);
   textSize(19);
   text("再来一局", btnRetry.x, btnRetry.y);
-  fill(150, 175, 205);
+  fill(190, 178, 158);
   textSize(14);
-  text("按 R 重玩 · 按 M 返回选择游戏", width / 2, btnRetry.y + btnRetry.h / 2 + 24);
+  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 24);
   pop();
 }
 

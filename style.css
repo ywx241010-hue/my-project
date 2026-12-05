@@ -1,4 +1,21 @@
 /* ============================================================
+   自定义字体：@font-face 把 assets 里的字体文件注册成一个家族名
+   之后就能当普通 font-family 用，不用装到系统里。
+   ============================================================ */
+@font-face {
+  font-family: "LaiJiangHu";
+  src: url("assets/LaiJiangHuMoNuanYuanShu.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "YouSheHealth";
+  src: url("assets/YouSheYuFeiTeJianKangTi-2.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+/* ============================================================
    石头剪刀布 · 手势对决 — 「夜灯」视觉
    母题：一整晚只有一盏灯亮着，三个玩法都是"在光里用手做事"。
    只用课堂上教过的 CSS：flex、渐变、圆角、阴影、transition、@media。
@@ -6,20 +23,20 @@
    ============================================================ */
 
 /* 色板（全部写死，同一色值全站复用，不要随手取近似色）
-   墨底     #0b0f14
-   面板     #12171e / #171d25
-   暖光     #5fd8c4   更亮 #bff5ec   更深 #3fbfa9
-   月光     #8fc6e8（次要信息、冷色点缀）
-   正文     #eef2f6   次要 #8b95a3
-   对       #6ee7a8   错 #ff7b7b
+   墨底     #f6efdd
+   面板     #fffdf6 / #fffaea
+   暖光     #d9503a   更亮 #4a443a   更深 #b8452f
+   月光     #2f6f92（次要信息、冷色点缀）
+   正文     #2f2b25   次要 #6f6656
+   对       #3f7d33   错 #c73c28
 */
 
 html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #0b0f14;
-  color: #eef2f6;
+  background: #f6efdd;
+  color: #2f2b25;
   font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -36,8 +53,8 @@ canvas {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(760px 420px at 50% -10%, rgba(95, 216, 196, 0.13), rgba(95, 216, 196, 0) 72%),
-    linear-gradient(180deg, #0e1319 0%, #0b0f14 62%);
+    radial-gradient(760px 420px at 50% -10%, rgba(217,80,58,0.13), rgba(217,80,58,0) 72%),
+    linear-gradient(180deg, #f3ebd9 0%, #f6efdd 62%);
   z-index: 10;
   padding: 16px;
   overflow-y: auto;
@@ -49,10 +66,10 @@ canvas {
   max-width: 640px;
   margin: 0 auto 16px;
   padding: 10px 16px;
-  border: 1px solid #e0655a;
+  border: 1px solid #c73c28;
   border-radius: 10px;
-  background: rgba(120, 40, 40, 0.42);
-  color: #ffd7d7;
+  background: rgba(199,60,40,0.30);
+  color: #f3d3c9;
   font-size: 0.9rem;
   text-align: left;
   line-height: 1.7;
@@ -63,10 +80,10 @@ canvas {
   position: relative;
   max-width: 640px;
   padding: 34px 38px;
-  background: #12171e;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #fffdf6;
+  border: 1px solid rgba(47,43,37,0.07);
   border-radius: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 60px rgba(70,58,40,0.40);
   text-align: center;
 }
 
@@ -77,7 +94,7 @@ canvas {
   margin: 0 0 8px;
   letter-spacing: 0.05em;
   font-weight: 800;
-  color: #f4f8fa;
+  color: #2f2b25;
 }
 
 .card h2 {
@@ -86,30 +103,30 @@ canvas {
   margin: 0 0 4px;
   letter-spacing: 0.04em;
   font-weight: 800;
-  color: #f4f8fa;
+  color: #2f2b25;
 }
 
 .sub {
   margin: 8px 0 20px;
-  color: #98a3b0;
+  color: #6f6656;
   font-size: 0.95rem;
   letter-spacing: 0.1em;
 }
 
 .tip {
   font-size: 0.88rem;
-  color: #818c99;
+  color: #8b8171;
   margin: 0 0 20px;
   line-height: 1.8;
 }
 
 kbd {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(47,43,37,0.07);
+  border: 1px solid rgba(47,43,37,0.16);
   border-radius: 5px;
   padding: 1px 6px;
   font-size: 0.82em;
-  color: #e8f0f2;
+  color: #2f2b25;
 }
 
 /* ---------- 按钮 ---------- */
@@ -119,34 +136,34 @@ kbd {
   padding: 15px 54px;
   border: none;
   border-radius: 999px;
-  background: #5fd8c4;
-  color: #04211c;
+  background: #d9503a;
+  color: #fffdf6;
   cursor: pointer;
   font-weight: 800;
   letter-spacing: 0.06em;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 10px 26px rgba(70,58,40,0.34);
   transition: transform 0.18s, box-shadow 0.18s, filter 0.18s;
 }
 
 #start:hover, .primary-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 34px rgba(70,58,40,0.40);
   filter: brightness(1.07);
 }
 
 #start:active, .primary-btn:active {
   transform: translateY(1px) scale(0.99);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 16px rgba(70,58,40,0.32);
 }
 
 .ghost-btn {
   font-family: inherit;
   font-size: 0.95rem;
   padding: 11px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(47,43,37,0.16);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #cfd9de;
+  background: rgba(47,43,37,0.04);
+  color: #4a443a;
   cursor: pointer;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -154,9 +171,9 @@ kbd {
 }
 
 .ghost-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #f4f8fa;
+  background: rgba(47,43,37,0.09);
+  border-color: rgba(47,43,37,0.3);
+  color: #2f2b25;
   transform: translateY(-1px);
 }
 
@@ -197,15 +214,15 @@ kbd {
   flex-direction: column;
   align-items: center;
   padding: 0 0 14px;
-  background: #171d25;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #fffaea;
+  border: 1px solid rgba(47,43,37,0.07);
   border-radius: 14px;
   overflow: hidden;
   transition: border-color 0.2s, transform 0.2s;
 }
 
 .mode-card:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(47,43,37,0.2);
   transform: translateY(-3px);
 }
 
@@ -217,7 +234,7 @@ kbd {
   width: 100%;
   height: 96px;
   margin-bottom: 12px;
-  background: #0a0e12;
+  background: #efe6d2;
   overflow: hidden;
 }
 
@@ -243,13 +260,13 @@ kbd {
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.72);
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(47,43,37,0.72);
+  background: rgba(70,58,40,0.32);
+  border: 1px solid rgba(47,43,37,0.16);
 }
 
 .mode-card b {
-  color: #f2f6f8;
+  color: #2f2b25;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -261,7 +278,7 @@ kbd {
   margin-top: 3px;
   padding: 0 12px;
   font-size: 0.8rem;
-  color: #8b95a3;
+  color: #6f6656;
   line-height: 1.6;
   text-align: center;
 }
@@ -271,9 +288,9 @@ kbd {
   width: 100%;
   margin-top: 10px;
   padding: 9px 12px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgba(47,43,37,0.06);
   font-size: 0.72rem;
-  color: #78828f;
+  color: #8b8171;
   letter-spacing: 0.02em;
   text-align: center;
 }
@@ -295,18 +312,18 @@ kbd {
   min-width: 92px;
   padding: 6px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(47,43,37,0.06);
 }
 
 .best-stats b {
   font-size: 1.3rem;
-  color: #cfd9de;
+  color: #4a443a;
   line-height: 1.2;
 }
 
 .best-stats small {
   font-size: 0.74rem;
-  color: #78828f;
+  color: #8b8171;
 }
 
 .launch {
@@ -336,7 +353,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(6, 10, 17, 0.91);
+  background: rgba(246,239,221,0.94);
   z-index: 20;
   padding: 20px;
 }
@@ -347,10 +364,10 @@ kbd {
   max-height: 86vh;
   overflow-y: auto;
   padding: 30px 32px;
-  background: linear-gradient(180deg, rgba(20, 26, 33, 0.98), rgba(11, 15, 20, 0.99));
-  border: 1px solid rgba(95, 216, 196, 0.26);
+  background: linear-gradient(180deg, rgba(255,253,246,0.98), rgba(246,239,221,1));
+  border: 1px solid rgba(217,80,58,0.26);
   border-radius: 20px;
-  box-shadow: 0 0 60px rgba(95, 216, 196, 0.12), 0 20px 50px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 60px rgba(217,80,58,0.12), 0 20px 50px rgba(70,58,40,0.48);
   text-align: left;
 }
 
@@ -360,12 +377,12 @@ kbd {
   font-size: 1.6rem;
   text-align: center;
   letter-spacing: 0.1em;
-  color: #f4f8fa;
+  color: #2f2b25;
 }
 
 .modal-sub {
   margin: 0 0 18px;
-  color: #8b95a3;
+  color: #6f6656;
   font-size: 0.93rem;
   text-align: center;
 }
@@ -373,15 +390,15 @@ kbd {
 .guide-block {
   margin: 0 0 14px;
   padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.035);
-  border-left: 3px solid #5fd8c4;
+  background: rgba(47,43,37,0.035);
+  border-left: 3px solid #d9503a;
   border-radius: 10px;
   line-height: 1.75;
 }
 
 .guide-block h3 {
   margin: 0 0 8px;
-  color: #5fd8c4;
+  color: #d9503a;
   font-size: 1.05rem;
   letter-spacing: 0.03em;
 }
@@ -389,7 +406,7 @@ kbd {
 .guide-block p {
   margin: 0 0 8px;
   font-size: 0.92rem;
-  color: #cfdcec;
+  color: #4a443a;
 }
 
 .guide-block p:last-child {
@@ -399,7 +416,7 @@ kbd {
 .modal-foot {
   margin: 14px 0 0;
   font-size: 0.82rem;
-  color: #8fa3bb;
+  color: #8b8171;
   line-height: 1.7;
 }
 
@@ -410,18 +427,18 @@ kbd {
   width: 34px;
   height: 34px;
   font-size: 1.3rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(95, 216, 196, 0.22);
+  background: rgba(47,43,37,0.05);
+  border: 1px solid rgba(217,80,58,0.22);
   border-radius: 50%;
-  color: #9fe6d9;
+  color: #a8574a;
   cursor: pointer;
   line-height: 1;
   transition: background 0.18s, color 0.18s;
 }
 
 .close-btn:hover {
-  background: rgba(95, 216, 196, 0.16);
-  color: #ffffff;
+  background: rgba(217,80,58,0.16);
+  color: #fffdf6;
 }
 
 /* 设置面板 */
@@ -432,24 +449,24 @@ kbd {
   gap: 12px;
   margin: 0 0 12px;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(47,43,37,0.035);
   border-radius: 10px;
 }
 
 .setting-row label {
   font-size: 0.94rem;
-  color: #cfdcec;
+  color: #4a443a;
 }
 
 .setting-row input[type="range"] {
   flex: 1;
   min-width: 0;
-  accent-color: #5fd8c4;
+  accent-color: #d9503a;
 }
 
 .status-val {
   font-size: 0.94rem;
-  color: #9fe6d9;
+  color: #a8574a;
   text-align: right;
 }
 
@@ -461,9 +478,9 @@ kbd {
   font-size: 0.85rem;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(10, 16, 26, 0.72);
-  border: 1px solid rgba(95, 216, 196, 0.18);
-  color: #9fe6d9;
+  background: rgba(246,239,221,0.86);
+  border: 1px solid rgba(217,80,58,0.18);
+  color: #a8574a;
   pointer-events: none;
   max-width: calc(100vw - 48px);
 }
@@ -486,8 +503,8 @@ kbd {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(760px 420px at 50% -10%, rgba(95, 216, 196, 0.12), rgba(95, 216, 196, 0) 72%),
-    linear-gradient(180deg, #0e1319 0%, #0b0f14 62%);
+    radial-gradient(760px 420px at 50% -10%, rgba(217,80,58,0.12), rgba(217,80,58,0) 72%),
+    linear-gradient(180deg, #f3ebd9 0%, #f6efdd 62%);
   z-index: 9;
   padding: 16px;
   overflow-y: auto;
@@ -515,10 +532,10 @@ kbd {
   width: 200px;
   box-sizing: border-box;
   padding: 0 0 14px;
-  background: #171d25;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: #fffaea;
+  border: 1px solid rgba(47,43,37,0.07);
   border-radius: 14px;
-  color: #eef2f6;
+  color: #2f2b25;
   font-family: inherit;
   cursor: pointer;
   overflow: hidden;
@@ -527,7 +544,7 @@ kbd {
 
 .game-btn:hover {
   transform: translateY(-4px);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(47,43,37,0.22);
 }
 
 .game-btn:active {
@@ -543,14 +560,14 @@ kbd {
 .game-name {
   font-size: 1.02rem;
   font-weight: 700;
-  color: #f2f6f8;
+  color: #2f2b25;
   letter-spacing: 0.03em;
 }
 
 .game-desc {
   padding: 0 12px;
   font-size: 0.8rem;
-  color: #8b95a3;
+  color: #6f6656;
   line-height: 1.6;
   text-align: center;
 }
@@ -565,9 +582,9 @@ kbd {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-align: center;
-  background: #5fd8c4;
-  color: #04211c;
-  border: 1px solid #5fd8c4;
+  background: #d9503a;
+  color: #fffdf6;
+  border: 1px solid #d9503a;
   transition: filter 0.2s;
 }
 
@@ -579,11 +596,11 @@ kbd {
 .best-line {
   margin: 0 0 14px;
   font-size: 0.94rem;
-  color: #a8b3c0;
+  color: #6f6656;
 }
 
 .best-line b {
-  color: #5fd8c4;
+  color: #d9503a;
   font-size: 1.05rem;
 }
 
@@ -667,23 +684,8 @@ kbd {
   padding: 0;
   overflow-x: hidden;
   background:
-    radial-gradient(860px 520px at 8% -12%, rgba(95, 216, 196, 0.15), rgba(95, 216, 196, 0) 66%),
-    linear-gradient(180deg, #0d1218 0%, #0b0f14 58%);
-}
-
-/* 右下角一个极淡的大字水印，给空背景一点"印上去"的层次 */
-.watermark {
-  position: absolute;
-  right: -0.05em;
-  bottom: -0.33em;
-  font-size: 210px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: rgba(255, 255, 255, 0.016);
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
+    radial-gradient(860px 520px at 8% -12%, rgba(217,80,58,0.15), rgba(217,80,58,0) 66%),
+    linear-gradient(180deg, #faf4e6 0%, #f6efdd 58%);
 }
 
 .hero {
@@ -706,10 +708,10 @@ kbd {
   font-size: 11px;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: #75818d;
+  color: #8b8171;
   margin: 0 0 52px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(47,43,37,0.14);
 }
 
 /* 主标题：96px、行高 0.96、字距略收紧。字号与正文拉开十几倍，是"海报感"的来源 */
@@ -720,7 +722,7 @@ kbd {
   line-height: 1.02;
   letter-spacing: -0.015em;
   font-weight: 800;
-  color: #f6f9fb;
+  color: #2f2b25;
 }
 
 .lede {
@@ -728,7 +730,7 @@ kbd {
   max-width: 560px;
   font-size: 0.95rem;
   line-height: 1.95;
-  color: #8b96a2;
+  color: #6f6656;
 }
 
 /* 行动线：主按钮做成方角实心块，右边跟两个弱化的文字按钮 */
@@ -749,14 +751,14 @@ kbd {
 
 .hero .ghost-btn {
   border-radius: 8px;
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(47,43,37,0.14);
   background: transparent;
 }
 
 /* 三行玩法目录：一行一条、行间细线，比三张并排卡片安静得多 */
 .modes {
   margin: 52px 0 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(47,43,37,0.14);
 }
 
 .mode-row {
@@ -764,12 +766,12 @@ kbd {
   align-items: center;
   gap: 24px;
   padding: 16px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(47,43,37,0.1);
   transition: background 0.22s;
 }
 
 .mode-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(47,43,37,0.03);
 }
 
 .row-num {
@@ -777,7 +779,7 @@ kbd {
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: rgba(95, 216, 196, 0.42);
+  color: rgba(217,80,58,0.42);
   transition: color 0.22s;
 }
 
@@ -786,21 +788,21 @@ kbd {
   font-size: 1.4rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #f2f6f8;
+  color: #2f2b25;
 }
 
 .row-desc {
   flex: 1 1 auto;
   font-size: 0.9rem;
   line-height: 1.7;
-  color: #8b96a2;
+  color: #6f6656;
 }
 
 .row-meta {
   flex: 0 0 auto;
   font-size: 0.76rem;
   letter-spacing: 0.1em;
-  color: #6d7884;
+  color: #8b8171;
   white-space: nowrap;
 }
 
@@ -810,7 +812,7 @@ kbd {
   height: 58px;
   overflow: hidden;
   border-radius: 5px;
-  background: #0a0e12;
+  background: #efe6d2;
 }
 
 .row-art img {
@@ -830,14 +832,14 @@ kbd {
   margin: 26px 0 0;
   font-size: 0.82rem;
   letter-spacing: 0.06em;
-  color: #75818d;
+  color: #8b8171;
 }
 
 .best-line b {
   margin: 0 6px 0 2px;
   font-size: 1.05rem;
   font-weight: 800;
-  color: #eaf0f3;
+  color: #2f2b25;
 }
 
 .hero .tip {
@@ -845,14 +847,14 @@ kbd {
   max-width: 720px;
   font-size: 0.78rem;
   line-height: 1.95;
-  color: #6a7581;
+  color: #8b8171;
 }
 
 .hero .tip.build {
   margin: 10px 0 0;
   font-size: 0.72rem;
   letter-spacing: 0.12em;
-  color: #4f5a66;
+  color: #8b8171;
 }
 
 #filewarn {
@@ -878,7 +880,7 @@ kbd {
 }
 
 .mode-row:hover .row-num {
-  color: rgba(95, 216, 196, 0.9);
+  color: rgba(217,80,58,0.9);
 }
 
 /* ---------- 选择界面：沿用封面那套海报排版 ---------- */
@@ -889,8 +891,8 @@ kbd {
   padding: 0;
   overflow-x: hidden;
   background:
-    radial-gradient(860px 520px at 88% -12%, rgba(95, 216, 196, 0.12), rgba(95, 216, 196, 0) 66%),
-    linear-gradient(180deg, #0d1218 0%, #0b0f14 58%);
+    radial-gradient(860px 520px at 88% -12%, rgba(217,80,58,0.12), rgba(217,80,58,0) 66%),
+    linear-gradient(180deg, #faf4e6 0%, #f6efdd 58%);
 }
 
 .display.small {
@@ -910,22 +912,22 @@ kbd {
   padding: 18px 10px;
   background: transparent;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(47,43,37,0.1);
   border-radius: 0;
-  color: #eef2f6;
+  color: #2f2b25;
   font-family: inherit;
   cursor: pointer;
 }
 
 .game-btn.mode-row:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(47,43,37,0.035);
 }
 
 .row-go {
   flex: 0 0 auto;
   font-size: 0.78rem;
   letter-spacing: 0.1em;
-  color: #5fd8c4;
+  color: #d9503a;
   opacity: 0.5;
   transition: opacity 0.22s;
 }
@@ -1013,7 +1015,7 @@ kbd {
 
 @keyframes bobB {
   0%, 100% { transform: translateY(-6px) rotate(5deg); }
-  50% { transform: translateY(8px) rotate(5deg); }
+  50% { transform: translateY(3px) rotate(5deg); }
 }
 
 @keyframes bobC {
@@ -1027,8 +1029,8 @@ kbd {
   line-height: 1.14;
   font-weight: 800;
   letter-spacing: 0.01em;
-  color: #f6f9fb;
-  text-shadow: 8px 8px 0 rgba(95, 216, 196, 0.17);
+  color: #2f2b25;
+  text-shadow: 8px 8px 0 rgba(217,80,58,0.17);
 }
 
 .display b {
@@ -1054,7 +1056,7 @@ kbd {
   font-size: 1em;
   font-weight: 300;
   letter-spacing: 0.2em;
-  color: #c2ccd5;
+  color: #4a443a;
   text-shadow: none;
 }
 
@@ -1062,13 +1064,13 @@ kbd {
   margin: 30px 0 0;
   font-size: 0.84rem;
   letter-spacing: 0.14em;
-  color: #808d9a;
+  color: #8b8171;
 }
 
 .tease b {
   margin-right: 2px;
   font-weight: 700;
-  color: #5fd8c4;
+  color: #d9503a;
 }
 
 /* 中等宽度：横排放不下五个大字了，三只手挪到标题上方 */
@@ -1119,7 +1121,7 @@ kbd {
   max-width: 520px;
   font-size: 0.88rem;
   line-height: 1.8;
-  color: #8b96a2;
+  color: #6f6656;
 }
 
 .game-btn.mode-row {
@@ -1151,18 +1153,18 @@ kbd {
   font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #f2f6f8;
+  color: #2f2b25;
 }
 
 .row-badge {
   padding: 1px 6px;
-  border: 1px solid rgba(95, 216, 196, 0.45);
+  border: 1px solid rgba(217,80,58,0.45);
   border-radius: 3px;
   font-size: 0.62rem;
   font-weight: 400;
   line-height: 1.6;
   letter-spacing: 0.04em;
-  color: #5fd8c4;
+  color: #d9503a;
 }
 
 .row-meta {
@@ -1174,25 +1176,25 @@ kbd {
 .game-btn.mode-row .row-go {
   flex: 0 0 auto;
   padding: 7px 15px;
-  border: 1px solid rgba(95, 216, 196, 0.42);
+  border: 1px solid rgba(217,80,58,0.42);
   border-radius: 5px;
-  background: rgba(95, 216, 196, 0.12);
+  background: rgba(217,80,58,0.12);
   font-size: 0.76rem;
   letter-spacing: 0.08em;
-  color: #7ee8d6;
+  color: #c3412c;
   opacity: 1;
   transition: background 0.22s, color 0.22s, border-color 0.22s;
 }
 
 .game-btn.mode-row:hover .row-go {
-  background: #5fd8c4;
-  border-color: #5fd8c4;
-  color: #04211c;
+  background: #d9503a;
+  border-color: #d9503a;
+  color: #fffdf6;
 }
 
 /* 推荐入口：第一行铺一层几乎看不见的青底 */
 .game-btn.mode-1 {
-  background: rgba(95, 216, 196, 0.045);
+  background: rgba(217,80,58,0.045);
 }
 
 /* ============================================================
@@ -1274,8 +1276,8 @@ kbd {
   gap: 0;
   align-items: flex-start;
   padding: 24px 22px 20px;
-  background: #12171e;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #fffdf6;
+  border: 1px solid rgba(47,43,37,0.08);
   border-radius: 10px;
   text-align: left;
   animation: fadein 0.6s ease-out both;
@@ -1283,21 +1285,11 @@ kbd {
 }
 
 .game-btn.mode-card:hover {
-  background: #171d25;
-  border-color: rgba(95, 216, 196, 0.38);
+  background: #fffaea;
+  border-color: rgba(217,80,58,0.38);
   transform: translateY(-3px);
 }
 
-/* 第一张卡是推荐入口：底色偏青、描边更亮 */
-.game-btn.mode-card.mode-1 {
-  background: #131e1d;
-  border-color: rgba(95, 216, 196, 0.28);
-}
-
-.game-btn.mode-card.mode-1:hover {
-  background: #162322;
-  border-color: rgba(95, 216, 196, 0.55);
-}
 
 @keyframes fadein {
   from { opacity: 0; }
@@ -1330,12 +1322,12 @@ kbd {
 .card-badge {
   margin-top: 4px;
   padding: 2px 7px;
-  border: 1px solid rgba(95, 216, 196, 0.42);
+  border: 1px solid rgba(217,80,58,0.42);
   border-radius: 3px;
   font-size: 0.6rem;
   line-height: 1.5;
   letter-spacing: 0.04em;
-  color: #5fd8c4;
+  color: #d9503a;
   white-space: nowrap;
 }
 
@@ -1343,44 +1335,44 @@ kbd {
   font-size: 1.42rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #f4f8fa;
+  color: #2f2b25;
 }
 
 .card-desc {
   margin-top: 8px;
   font-size: 0.82rem;
   line-height: 1.7;
-  color: #8b96a2;
+  color: #6f6656;
 }
 
 .card-meta {
   width: 100%;
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid rgba(47,43,37,0.07);
   font-size: 0.72rem;
   letter-spacing: 0.1em;
-  color: #6d7884;
+  color: #8b8171;
 }
 
 .card-go {
   width: 100%;
   margin-top: 12px;
   padding: 8px 0;
-  border: 1px solid rgba(95, 216, 196, 0.36);
+  border: 1px solid rgba(217,80,58,0.36);
   border-radius: 5px;
-  background: rgba(95, 216, 196, 0.1);
+  background: rgba(217,80,58,0.1);
   font-size: 0.78rem;
   letter-spacing: 0.08em;
-  color: #7ee8d6;
+  color: #c3412c;
   text-align: center;
   transition: background 0.22s, color 0.22s, border-color 0.22s;
 }
 
 .game-btn.mode-card:hover .card-go {
-  background: #5fd8c4;
-  border-color: #5fd8c4;
-  color: #04211c;
+  background: #d9503a;
+  border-color: #d9503a;
+  color: #fffdf6;
 }
 
 /* 窗口不够宽时：先把卡片内容压缩一点，仍然三张并排；
@@ -1423,4 +1415,630 @@ kbd {
   .game-btn.mode-card {
     flex: 1 1 auto;
   }
+}
+/* ============================================================
+   方案 E · 复古街机（参考 pugshunt.com）
+   色板直接取自那个站的 CSS：
+     底 #0a0a0a / 青 #4fe8f5 / 橙 #e4a95d / 米白 #ededed / 次级 #b9b9b9
+   语言：街机厅。纯黑打底，只有两种亮色在说话——青色管"标题和身份"，
+   橙色管"能点的东西"。所有按钮都是描边或实心的胶囊/圆角块，没有阴影，
+   因为 CRT 屏幕上没有投影，只有发光。
+   ============================================================ */
+body {
+  background-color: #0a0a0a;
+  background-image: none;
+  color: #ededed;
+}
+
+#intro,
+#menu {
+  background-color: #0a0a0a;
+  background-image: none;
+}
+
+#intro::before,
+#menu::before {
+  height: 1px;
+  background: rgba(228, 169, 93, 0.45);
+}
+
+.eyebrow {
+  color: #4fe8f5;
+  border-bottom: 1px solid rgba(228, 169, 93, 0.28);
+}
+
+.display,
+.display b {
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e4a95d;
+  text-shadow: none;
+}
+
+.display .c1,
+.display .c2,
+.display .c3,
+.display .c4,
+.display .c5 {
+  color: #e4a95d;
+  text-shadow: none;
+}
+
+.display-sub {
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: #e4a95d;
+}
+
+.lede,
+.menu-lede {
+  color: #b9b9b9;
+}
+
+.best-line,
+.tip,
+.hero .tip {
+  color: #8a8a8a;
+}
+
+.tease {
+  color: #8a8a8a;
+}
+
+.tease b {
+  color: #4fe8f5;
+}
+
+.game-btn.mode-card {
+  background: #101010;
+  border: 1px solid rgba(237, 237, 237, 0.13);
+  border-radius: 8px;
+  box-shadow: none;
+  transform: none;
+}
+
+.game-btn.mode-card.mode-1,
+.game-btn.mode-card.mode-2,
+.game-btn.mode-card.mode-3 {
+  background: #101010;
+  transform: none;
+}
+
+.game-btn.mode-card:hover {
+  background: #151515;
+  border-color: rgba(228, 169, 93, 0.62);
+  transform: none;
+  box-shadow: 0 0 0 1px rgba(228, 169, 93, 0.22);
+}
+
+.card-name {
+  color: #e4a95d;
+  letter-spacing: 0.04em;
+}
+
+.card-desc {
+  color: #b9b9b9;
+}
+
+.card-meta {
+  color: #7d7d7d;
+  border-top: 1px solid rgba(237, 237, 237, 0.1);
+}
+
+.card-badge {
+  background: #e4a95d;
+  border: none;
+  border-radius: 4px;
+  color: #0a0a0a;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.card-go {
+  background: transparent;
+  border: 1px solid rgba(228, 169, 93, 0.65);
+  border-radius: 6px;
+  color: #e4a95d;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.game-btn.mode-card:hover .card-go {
+  background: #e4a95d;
+  border-color: #e4a95d;
+  color: #0a0a0a;
+}
+
+#start {
+  background: #e4a95d;
+  border: none;
+  border-radius: 8px;
+  color: #0a0a0a;
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: none;
+}
+
+#start:hover {
+  background: #f0b96f;
+  transform: none;
+  box-shadow: 0 0 30px rgba(228, 169, 93, 0.35);
+}
+
+#start:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.ghost-btn,
+.hero .ghost-btn {
+  background: transparent;
+  border: 1px solid rgba(228, 169, 93, 0.55);
+  border-radius: 8px;
+  color: #e4a95d;
+  box-shadow: none;
+}
+
+.ghost-btn:hover,
+.hero .ghost-btn:hover {
+  background: rgba(228, 169, 93, 0.1);
+  border-color: #e4a95d;
+  transform: none;
+  box-shadow: none;
+}
+
+.modal-box {
+  background: #0f0f0f;
+  border: 1px solid rgba(237, 237, 237, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7);
+}
+
+.modal-box h2 {
+  color: #4fe8f5;
+  letter-spacing: 0.04em;
+}
+
+.modal-foot {
+  color: #7d7d7d;
+}
+
+kbd {
+  background: #171717;
+  border: 1px solid #333333;
+  color: #ededed;
+}
+
+#status {
+  background: rgba(15, 15, 15, 0.92);
+  border: 1px solid rgba(228, 169, 93, 0.4);
+  color: #e4a95d;
+}
+
+/* ============================================================
+   字体接管
+   大标题 → 来江湖墨暖圆舒；其余全部 → 优设宇飞特健康体
+   两个字体都只有 400 一个字重，所以标题这里把 font-weight 压回 400，
+   否则浏览器会自己"假装加粗"，书法体的笔画会被糊掉。
+   ============================================================ */
+body,
+button,
+input,
+select,
+textarea {
+  font-family: "YouSheHealth", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.display,
+.display b {
+  font-family: "LaiJiangHu", "Microsoft YaHei", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.display-sub {
+  font-family: "YouSheHealth", "Microsoft YaHei", sans-serif;
+  font-weight: 400;
+}
+
+/* 键盘提示和键帽是小字号功能说明，手写体在 12px 下笔画会粘在一起，
+   这两处改回系统黑体，纯为了能读清 */
+.tip {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  letter-spacing: 0.02em;
+}
+
+kbd {
+  font-family: "Courier New", "Microsoft YaHei", monospace;
+}
+
+/* 弹窗标题用标题字体 */
+.modal-box h2 {
+  font-family: "LaiJiangHu", "Microsoft YaHei", sans-serif;
+  font-weight: 400;
+}
+
+/* 街机皮肤下的弹窗：遮罩原来是 94% 的纸色，黑底上会糊成一片米白 */
+.modal {
+  background: rgba(8, 8, 8, 0.93);
+}
+
+.modal-box {
+  background: #0f0f0f;
+  border: 1px solid rgba(237, 237, 237, 0.14);
+}
+
+.modal-sub {
+  color: #8a8a8a;
+}
+
+.guide-block {
+  background: rgba(255, 255, 255, 0.035);
+  border-left: 3px solid #e4a95d;
+}
+
+.guide-block h3 {
+  color: #e4a95d;
+}
+
+.guide-block p {
+  color: #b9b9b9;
+}
+
+/* 书法体的字面比黑体小一圈：宽屏时标题放大一档，副标题缩到 0.52em，
+   这样"手势对决"不会再和主标题一样大。窄屏不动，避免挤出屏幕。 */
+@media (min-width: 1001px) {
+  .display {
+    font-size: 92px;
+  }
+}
+
+.display-sub {
+  font-size: 0.52em;
+  letter-spacing: 0.14em;
+  font-weight: 400;
+}
+
+/* 弹窗右上角的关闭按钮：原来用的是纸色的朱红，黑底上换成灰底橙字 */
+.close-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(237, 237, 237, 0.18);
+  color: #b9b9b9;
+}
+
+.close-btn:hover {
+  background: rgba(228, 169, 93, 0.18);
+  border-color: rgba(228, 169, 93, 0.6);
+  color: #e4a95d;
+}
+
+/* 设置面板：滑杆和状态字原来是纸色系（朱红 + 浅灰轨道），黑底上刺眼 */
+.setting-row input[type="range"] {
+  accent-color: #e4a95d;
+}
+
+.status-val {
+  color: #e4a95d;
+}
+
+.setting-row {
+  color: #b9b9b9;
+}
+
+/* ============================================================
+   封面改成参考站的骨架：顶栏 + 居中标题 + 开始按钮 + 底部条
+   页面本身是 flex 纵向排列，所以顶栏贴顶、底部条贴底、
+   中间那块 hero 用 flex:1 吃掉剩余高度并居中。
+   ============================================================ */
+#intro {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 12px 30px;
+  border-bottom: 1px solid rgba(228, 169, 93, 0.42);
+  background: #0a0a0a;
+  z-index: 2;
+}
+
+.nav-logo {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: #4fe8f5;
+  font-size: 1.12rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.nav-logo span {
+  color: #e4a95d;
+  font-size: 0.64rem;
+  letter-spacing: 0.22em;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.nav-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ededed;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.nav-link:hover {
+  color: #4fe8f5;
+}
+
+#intro .hero {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 24px 8px;
+  text-align: center;
+}
+
+#intro .hand-row {
+  margin: 0 0 4px;
+}
+
+#intro .hand-1 { font-size: 58px; }
+#intro .hand-2 { font-size: 74px; }
+#intro .hand-3 { font-size: 60px; }
+
+#intro .lede {
+  margin: 14px 0 0;
+  max-width: 620px;
+}
+
+#intro .launch {
+  margin: 26px 0 0;
+}
+
+#intro #start {
+  padding: 16px 56px;
+  font-size: 1.1rem;
+}
+
+#intro .best-line {
+  margin: 20px 0 0;
+}
+
+/* 底部那条：左边说明，右边一个"知道了" */
+.privacy-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 12px 30px;
+  border-top: 1px solid rgba(228, 169, 93, 0.42);
+  background: #0a0a0a;
+}
+
+.privacy-text {
+  margin: 0;
+  color: #8a8a8a;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+
+.privacy-text b {
+  margin-right: 8px;
+  color: #e4a95d;
+}
+
+.privacy-ok {
+  flex: 0 0 auto;
+  padding: 7px 22px;
+  border: 1px solid rgba(228, 169, 93, 0.6);
+  border-radius: 999px;
+  background: none;
+  color: #e4a95d;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.privacy-ok:hover {
+  background: rgba(228, 169, 93, 0.12);
+}
+
+@media (max-width: 700px) {
+  .topbar,
+  .privacy-bar {
+    padding: 10px 16px;
+  }
+
+  .nav-logo span {
+    display: none;
+  }
+
+  .nav-links {
+    gap: 16px;
+  }
+
+  .privacy-bar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #intro .hand-1 { font-size: 42px; }
+  #intro .hand-2 { font-size: 54px; }
+  #intro .hand-3 { font-size: 44px; }
+}
+
+/* 顶栏和底条原来会因为 padding 撑破 100% 宽度，右边被裁掉 */
+.topbar,
+.privacy-bar {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+}
+
+/* 三只手在纵向布局里被拉满整行了，收回来居中 */
+#intro .hand-row {
+  flex: 0 0 auto;
+  justify-content: center;
+  margin: 0 auto 4px;
+}
+
+.privacy-text {
+  flex: 1 1 320px;
+}
+
+
+
+/* 中文正文排版三个关键：行高更松、字距微开、一行别超过 26 个字 */
+#intro .lede {
+  max-width: 26em;
+  line-height: 2.1;
+  letter-spacing: 0.05em;
+}
+
+/* 底部那条里的英文标签，跟上面那行英文同一个调子 */
+.privacy-text b {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+/* 中文正文一行别太窄，副标题两句各自成行 */
+#intro .lede {
+  max-width: 30em;
+}
+
+.privacy-text b {
+  margin-right: 10px;
+}
+
+/* 三张卡搬到封面以后内容变高：改成从上往下排，宁可滚动也不要把顶部裁掉 */
+#intro .hero {
+  justify-content: flex-start;
+  max-width: 900px;
+  padding: 30px 24px 24px;
+}
+
+.modes-on-cover {
+  width: 100%;
+  margin: 26px 0 0;
+}
+
+/* 封面上的卡比原来那页略矮一点，一屏能看完 */
+.modes-on-cover .card-desc {
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+
+/* 三张卡上封面后，一屏要装下：手、标题、间距一起收一点 */
+#intro .hand-row { margin-bottom: 0; }
+#intro .hand-1 { font-size: 46px; }
+#intro .hand-2 { font-size: 60px; }
+#intro .hand-3 { font-size: 48px; }
+
+#intro .display { font-size: 64px; }
+#intro .display-sub { font-size: 0.5em; }
+
+#intro .lede {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  line-height: 1.9;
+}
+
+#intro .launch { margin: 18px 0 0; }
+#intro #start { padding: 13px 48px; }
+
+#intro .modes-on-cover { margin: 18px 0 0; }
+#intro .best-line { margin: 14px 0 0; }
+
+/* 卡片内部再压一压：图标小一点、说明留两行以内 */
+#intro .modes-on-cover .card-icon { font-size: 26px; }
+#intro .modes-on-cover .card-name { font-size: 1.15rem; }
+#intro .modes-on-cover .card-meta { padding-top: 10px; }
+
+/* 手机 / 窄窗口：三张卡竖着排，别挤成一坨 */
+@media (max-width: 760px) {
+  .modes-on-cover {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #intro .modes-on-cover .mode-card {
+    width: 100%;
+  }
+
+  #intro .display { font-size: 52px; }
+}
+
+/* 背景那层装饰线：绝对铺满、不吃鼠标事件，压在内容下面 */
+#intro .deco {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 大按钮去掉以后，卡片直接接在说明下面，间距补回来 */
+#intro .modes-on-cover {
+  margin-top: 26px;
+}
+
+/* 顶栏和底条要压住装饰线 */
+.privacy-bar {
+  position: relative;
+  z-index: 2;
+}
+
+/* 黑底往上加一点点暖光，别像一块死板的黑板 */
+#intro {
+  background-image: radial-gradient(880px 520px at 50% -14%, rgba(228, 169, 93, 0.075), rgba(228, 169, 93, 0) 72%);
+  background-color: #0a0a0a;
+}
+
+/* 整块内容在顶栏和底条之间垂直居中，上下留白对称 */
+#intro .hero {
+  justify-content: center;
+  padding: 16px 24px;
+}
+
+/* 窗口很矮时退回顶部对齐，避免内容被裁掉 */
+@media (max-height: 760px) {
+  #intro .hero {
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+}
+
+/* 中间那只手原来会往下飘 8px，正好压到标题第一笔；往下幅度收小，间距再拉开 */
+#intro .hand-row {
+  margin: 0 auto 20px;
 }

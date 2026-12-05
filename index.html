@@ -5,62 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261205ZH">
+  <link rel="stylesheet" href="style.css?v=20261208D">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261205Z6"></script>
+  <script src="sketch.js?v=20261207A3"></script>
 </head>
 <body>
-  <!-- 封面：游戏标题画面 —— 刊头 / 悬浮的三只手 / 错位大字 / 一条行动线 -->
+  <!-- 封面：顶栏（玩法/设置）· 中间标题与三个玩法卡 · 底部隐私条 -->
   <div id="intro">
-    <div class="watermark">RPS</div>
+    <!-- 背景装饰：几段虚线圈和弧线，像手在空中划过留下的轨迹 -->
+    <svg class="deco" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g fill="none" stroke="#e4a95d" stroke-width="1.4" stroke-dasharray="5 14" opacity="0.26">
+        <circle cx="262" cy="148" r="94"/>
+        <circle cx="948" cy="122" r="56"/>
+        <circle cx="902" cy="716" r="126"/>
+        <path d="M60 690 C 180 630, 300 700, 420 644"/>
+      </g>
+    </svg>
     <div id="filewarn">⚠ 检测到你是直接双击文件打开的：浏览器会禁用摄像头，请改用 Live Server 打开（VS Code 安装 Live Server 插件后右键 → Open with Live Server）</div>
-    <div class="hero">
-      <p class="eyebrow"><span>Rock · Paper · Scissors</span><span>Mid-air · 2026</span></p>
 
-      <div class="stage">
-        <div class="stage-text">
-          <h1 class="display">
-            <b><span class="c1">石</span><span class="c2">头</span><span class="c3">剪</span><span class="c4">刀</span><span class="c5">布</span></b>
-            <span class="display-sub">手势对决</span>
-          </h1>
-          <p class="lede">用摄像头玩石头剪刀布 —— 举手做石头、剪刀、布，机器来判断。<br>p5.js + MediaPipe 手势识别，画面只在你的电脑上处理，不上传。</p>
-        </div>
-        <div class="hand-row">
-          <span class="hand hand-1">✊</span>
-          <span class="hand hand-2">✌</span>
-          <span class="hand hand-3">✋</span>
-        </div>
+    <header class="topbar">
+      <div class="nav-logo">石头剪刀布<span>MID-AIR · 2026</span></div>
+      <nav class="nav-links">
+        <button id="guideOpen" class="nav-link">玩法指南</button>
+        <button id="settingsOpen" class="nav-link">设置</button>
+      </nav>
+    </header>
+
+    <div class="hero">
+      <div class="hand-row">
+        <span class="hand hand-1">✊</span>
+        <span class="hand hand-2">✌</span>
+        <span class="hand hand-3">✋</span>
       </div>
 
-      <div class="launch">
-        <button id="start" class="primary-btn">开始游戏</button>
-        <button id="guideOpen" class="ghost-btn">玩法指南</button>
-        <button id="settingsOpen" class="ghost-btn">设置</button>
-      </div>
+      <h1 class="display">
+        <b><span class="c1">石</span><span class="c2">头</span><span class="c3">剪</span><span class="c4">刀</span><span class="c5">布</span></b>
+        <span class="display-sub">手势对决</span>
+      </h1>
 
-      <p class="tease"><b>01</b> 照做 <span>·</span> <b>02</b> 快手 <span>·</span> <b>03</b> 提灯</p>
+      <p class="lede">起身，退后两步，对着镜头出拳 —— 不用手柄，也不用鼠标。<br>p5.js + MediaPipe 在你电脑上识别手势，画面不上传、不保存。</p>
 
-      <p class="best-line">最高分：照做 <b id="best1">0</b> · 快手 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
-
-      <p class="tip">键盘兜底：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = 石头剪刀布 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架<br>
-      点击开始后请允许摄像头；退后一点，让摄像头能看到你的手 · 摄像头画面只在本地处理，不上传</p>
-      <p class="tip build">构建 v2 · 2026-12-05</p>
-    </div>
-  </div>
-
-  <!-- 游戏选择界面：三个并排的矩形卡片，整张卡都能点 -->
-  <div id="menu" style="display:none">
-    <div class="hero">
-      <div class="watermark">RPS</div>
-      <p class="eyebrow"><span>Rock · Paper · Scissors</span><span>选择玩法</span></p>
-
-      <h2 class="display small">选择游戏</h2>
-      <p class="lede menu-lede">三个玩法用的是同一套手势，挑一个开始就行。</p>
-
-      <div class="modes">
+      <!-- 三个玩法直接摆在封面上，选哪个点哪个 -->
+      <div class="modes modes-on-cover">
         <button id="btn1" class="game-btn mode-card mode-1">
           <span class="card-top">
             <span class="card-icon">✊</span>
@@ -91,15 +80,12 @@
         </button>
       </div>
 
-      <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 快手 <b>0</b> · 提灯 <b>0</b></p>
+      <p class="best-line">最高分：照做 <b id="best1">0</b> · 快手 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
+    </div>
 
-      <div class="launch">
-        <button id="backHome" class="ghost-btn">← 返回封面</button>
-        <button id="guideOpen2" class="ghost-btn">玩法指南</button>
-        <button id="settingsOpen2" class="ghost-btn">设置</button>
-      </div>
-
-      <p class="tip">键盘：按 <kbd>1</kbd> 进游戏一 · 按 <kbd>2</kbd> 进游戏二 · 按 <kbd>3</kbd> 进游戏三 · 游戏中按 <kbd>M</kbd> 返回 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架</p>
+    <div class="privacy-bar" id="privacyBar">
+      <p class="privacy-text"><b>Local Only</b>摄像头只在本地处理，画面不上传也不保存 · 首次打开需联网加载识别模型</p>
+      <button id="privacyOk" class="privacy-ok">知道了</button>
     </div>
   </div>
 
@@ -125,7 +111,7 @@
         <p>一局分两段，越到后面越难：</p>
         <p><b>第 1 段（前 30 秒）</b>：屏幕正中一个大圈，两边出<b>同一个题</b>，先热身。</p>
         <p><b>第 2 段（后 30 秒）</b>：分成左右两个圈，左边蓝圈是左边玩家的题，右边橙圈是右边玩家的题，两边<b>题不一样</b>，各算各的对错，互不干扰。</p>
-        <p>每轮开始都要<b>真的动一下手</b>换手势才算数（一直举着不动等于没出拳），屏幕也有六成概率直接出某一方正比着的那个，逼你换。</p>
+        <p>每轮开始都要<b>真的动一下手</b>换手势才算数（一直举着不动等于没出拳）；出的题一定不是你们手上正举着的那个，所以必须换。</p>
         <p>判断上给你留了余地：<b>出对是立刻给反馈</b>；只有同一个手势<b>稳住 0.3 秒</b>还和目标一样才算你错，所以手指头还在中间过渡、没换完，不会被冤枉。</p>
         <p>一轮 3 秒起，每 5 轮快 0.25 秒，最快 1.5 秒；一边答完另一边 0.9 秒没动静就直接翻页，不干等。<b>60 秒后比分高者胜</b>。</p>
         <p>没摄像头也能玩：右手按 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 代表左边出石头/剪刀/布，<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> 代表右边。</p>
@@ -165,5 +151,12 @@
   </div>
 
   <div id="status">欢迎！点击"开始游戏"进入</div>
+
+  <script>
+    // 底部那条隐私提示点"知道了"就收起
+    document.getElementById("privacyOk").onclick = function () {
+      document.getElementById("privacyBar").style.display = "none";
+    };
+  </script>
 </body>
 </html>

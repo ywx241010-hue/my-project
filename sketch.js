@@ -453,7 +453,7 @@ function onGestureChanged(g) {
 
 // ============ 公共基础 3：游戏外壳 ============
 let gameState = "menu";    // menu（选择游戏）/ playing / gameover
-let currentGame = 0;       // 0 = 选择界面, 1 = 游戏一·照做, 2 = 游戏二·快手 PK
+let currentGame = 0;       // 0 = 选择界面, 1 = 游戏一·照做, 2 = 游戏二·双人 PK
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -467,6 +467,10 @@ function setup() {
   select("#guideClose").mouseClicked(closeGuide);
   select("#settingsOpen").mouseClicked(openSettings);
   select("#settingsClose").mouseClicked(closeSettings);
+  // 全屏：体感游戏要站起来退后，窗口里那块地方太小
+  select("#fsToggle").mouseClicked(toggleFullscreen);
+  // 内嵌预览之类的环境本身不允许全屏，那就别显示这个按钮，免得点了没反应
+  if (!document.fullscreenEnabled) select("#fsToggle").hide();
   // 音量滑块（原生 input 事件，拖动时实时生效并立即更新百分比标签）
   const vol = document.getElementById("volSlider");
   if (vol) vol.addEventListener("input", () => {
@@ -482,9 +486,38 @@ function setup() {
   // 读取本地最佳纪录并显示在封面 / 菜单
   loadBest();
   refreshBestDom();
+  initDust();
   // 页面打开时就预加载手势模型和面部模型，点"开始"后不用等，立刻进游戏
   loadGestureRecognizer();
   loadFaceLandmarker();
+}
+
+// 全屏开关：和 p5 的 fullscreen() 做的是同一件事，
+// 但这里直接调浏览器接口，失败时能把原因显示在按钮上（比如内嵌预览窗口不允许全屏）
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+    return;
+  }
+  const el = document.documentElement;
+  if (!el.requestFullscreen) {
+    flashFsBtn("浏览器不支持全屏");
+    return;
+  }
+  const p = el.requestFullscreen();
+  if (p && p.catch) {
+    p.catch(function () {
+      flashFsBtn("此窗口不允许全屏");
+    });
+  }
+}
+
+// 按钮上临时显示一句提示，两秒后变回"全屏"
+function flashFsBtn(msg) {
+  const btn = select("#fsToggle");
+  if (!btn) return;
+  btn.html(msg);
+  setTimeout(function () { btn.html("全屏"); }, 2200);
 }
 
 // 摄像头只在第一次用到时打开；已经开着就直接返回
@@ -588,34 +621,17 @@ function beginCurrentGame() {
 
 function drawReady() {
   const now = millis();
-  background(24, 20, 15);
-  // 摄像头铺满屏幕（镜像，和游戏里一致）
-  if (video && video.elt.readyState >= 2) {
-    const vw = video.elt.videoWidth || 640;
-    const vh = video.elt.videoHeight || 480;
-    const s = max(width / vw, height / vh);
-    const dw = vw * s, dh = vh * s;
-    push();
-    translate(width / 2, height / 2);
-    scale(-1, 1);
-    image(video, -dw / 2, -dh / 2, dw, dh);
-    pop();
-  }
+  // 准备页不铺摄像头画面：黑底 + 四角框 + 文字。
+  // 手有没有进框，靠括号变绿来提示，不靠看自己。
+  background(15, 13, 11);
   const boxes = readyBoxes();
   const ok = readyHoldStart > 0;
   const two = currentGame === 2;
 
-  // 整屏压暗，再把框内提亮一点（框外的房间暗下去，手才显眼）
-  noStroke();
-  fill(26, 21, 15, 112);
-  rect(0, 0, width, height);
-
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
     const got = ok || readyInBoxes[i];
-    fill(255, 246, 226, got ? 34 : 20);
-    rect(b.x, b.y, b.w, b.h, 14);
-    // 四角括号：青 = 还没看到手，绿 = 这只手已经就位
+    // 四角括号：橙红 = 还没看到手，绿 = 这只手已经就位
     const c = got ? [110, 200, 110] : [232, 108, 84];
     const L = 34;
     noFill();
@@ -663,7 +679,7 @@ function drawReady() {
   text("空格 直接开始   ·   M 返回封面" + (cameraOk ? "" : "   ·   正在打开摄像头…"), width / 2, height - 34);
 }
 
-// ============ 游戏二 "快手 PK"（双人）============
+// ============ 游戏二「双人 PK」============
 // 规则：屏幕中间一条中线，两个人各站一边。屏幕出一个手势，两人跟着出"一样"的手势。
 // 先做对的一方 +1（抢的就是快）；做错这一轮该边就不能再答了。60 秒结束，比分高者胜。
 // 判定用"屏幕左右半边"：手落在画布左半边就算左边玩家，不看它是左手还是右手
@@ -868,7 +884,7 @@ function refreshBestDom() {
   set("best2", best.g2);
   set("best3", best.g3);
   const line = document.getElementById("menuBest");
-  if (line) line.innerHTML = "最佳纪录：照做 <b>" + best.g1 + "</b> · 快手 <b>" + best.g2 + "</b> · 提灯 <b>" + best.g3 + "</b>";
+  if (line) line.innerHTML = "最佳纪录：照做 <b>" + best.g1 + "</b> · 双人 <b>" + best.g2 + "</b> · 提灯 <b>" + best.g3 + "</b>";
 }
 
 // ==================== 音效（Web Audio，不额外引库；音量由设置面板控制） ====================
@@ -1560,10 +1576,95 @@ function drawGameOver1() {
   pop();
 }
 
+// ============ 封面背景：一层浮尘粒子 ============
+// 黑底太空，撒一层很淡的小点：大部分暖橙、少量青色，缓慢往上飘 + 轻微左右摆。
+// 飘出顶部的从底部重新生成，看起来像一直有灰烬在往上升。
+// 每个点不画圆，而是贴一张预渲染的光斑（中间亮、边缘化开），
+// 几百个叠在一起边缘也是软的，看不出一个个圆片。
+let dust = [];
+let dustWarm, dustCool;
+
+function makeGlowTex(r, g, b) {
+  const tex = createGraphics(96, 96);
+  const ctx = tex.drawingContext;
+  const grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
+  grad.addColorStop(0, "rgba(" + r + "," + g + "," + b + ",1)");
+  grad.addColorStop(0.25, "rgba(" + r + "," + g + "," + b + ",0.6)");
+  grad.addColorStop(0.55, "rgba(" + r + "," + g + "," + b + ",0.17)");
+  grad.addColorStop(1, "rgba(" + r + "," + g + "," + b + ",0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 96, 96);
+  return tex;
+}
+
+function initDust() {
+  if (!dustWarm) {
+    dustWarm = makeGlowTex(228, 169, 93);
+    dustCool = makeGlowTex(79, 232, 245);
+  }
+  dust = [];
+  let n = Math.round((windowWidth * windowHeight) / 2400);
+  if (n > 260) n = 260;
+  for (let i = 0; i < n; i++) dust.push(makeDust(random(windowHeight)));
+}
+
+function makeDust(y) {
+  return {
+    x: random(windowWidth),
+    y: y === undefined ? windowHeight + random(80) : y,
+    r: random(0.9, 2.6),
+    vy: random(-0.26, -0.07),
+    sway: random(6, 24),
+    phase: random(TWO_PI),
+    speed: random(0.006, 0.016),
+    alpha: random(46, 150),
+    warm: random(1) < 0.88,
+  };
+}
+
+function drawIntroDust() {
+  const ctx = drawingContext;
+  ctx.save();
+  for (let i = 0; i < dust.length; i++) {
+    const d = dust[i];
+    d.y += d.vy;
+    d.phase += d.speed;
+    if (d.y < -24) {
+      const nd = makeDust();
+      nd.y = height + 20;
+      dust[i] = nd;
+      continue;
+    }
+    const x = d.x + sin(d.phase) * d.sway;
+    // 明暗呼吸：同一个点不会一直一样亮
+    const a = d.alpha * (0.5 + 0.5 * sin(d.phase * 1.7));
+    const size = d.r * 7;
+    ctx.globalAlpha = a / 255;
+    ctx.drawImage((d.warm ? dustWarm : dustCool).canvas, x - size / 2, d.y - size / 2, size, size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 function draw() {
-  background(26, 21, 16);
   // 设置面板的实时状态每 20 帧刷新一次（面板关闭时函数内部直接跳过，不写 DOM）
   if (frameCount % 20 === 0) updateSettingsPanel(false);
+  // 封面：画布清成透明，只画浮尘，真正的封面是压在上面的 DOM
+  if (gameState === "menu") {
+    clear();
+    drawIntroDust();
+    if (started) {
+      handsUpdated = false;
+      updateHands();
+      push();
+      textAlign(CENTER, TOP);
+      fill(handStatusColor(0)); textSize(16);
+      text("识别： " + handStatusText(0), width / 2, 16);
+      pop();
+    }
+    return;
+  }
+  background(26, 21, 16);
   if (!started) return;
   handsUpdated = false;   // 每帧重置：等 updateHands 拿到新画面才置 true
   updateHands();
@@ -1577,15 +1678,6 @@ function draw() {
     drawHandLabels();
   }
   updateGesture();
-  if (gameState === "menu") {
-    // 选择界面：顶部实时显示识别状态，方便玩家先确认手势能被识别
-    push();
-    textAlign(CENTER, TOP);
-    fill(handStatusColor(0)); textSize(16);
-    text("识别： " + handStatusText(0), width / 2, 16);
-    pop();
-    return;   // 选择界面由 DOM 显示
-  }
   if (gameState === "playing") {
     if (currentGame === 1) {
       updateG1();
@@ -1722,6 +1814,7 @@ function mousePressed() {
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
+  initDust();
 }
 
 // =====================================================================

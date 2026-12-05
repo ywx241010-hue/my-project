@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261208D">
+  <link rel="stylesheet" href="style.css?v=20261208X">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261207A3"></script>
+  <script src="sketch.js?v=20261208B4"></script>
 </head>
 <body>
   <!-- 封面：顶栏（玩法/设置）· 中间标题与三个玩法卡 · 底部隐私条 -->
@@ -31,6 +31,7 @@
       <nav class="nav-links">
         <button id="guideOpen" class="nav-link">玩法指南</button>
         <button id="settingsOpen" class="nav-link">设置</button>
+        <button id="fsToggle" class="nav-link">全屏</button>
       </nav>
     </header>
 
@@ -58,16 +59,16 @@
           <span class="card-name">照做</span>
           <span class="card-desc">屏幕出什么你就做什么，越做越快</span>
           <span class="card-meta">6 关 · 单人</span>
-          <span class="card-go">进入</span>
+          <span class="card-go">play</span>
         </button>
         <button id="btn2" class="game-btn mode-card mode-2">
           <span class="card-top">
-            <span class="card-icon">🏓</span>
+            <span class="card-icon card-icon-vs">VS</span>
           </span>
-          <span class="card-name">快手 PK</span>
-          <span class="card-desc">两人各站一边，跟屏幕做同一个手势，比谁快</span>
+          <span class="card-name">双人 PK</span>
+          <span class="card-desc">一人站一边，跟屏幕做同一个手势，比谁快</span>
           <span class="card-meta">60 秒 · 双人</span>
-          <span class="card-go">进入</span>
+          <span class="card-go">play</span>
         </button>
         <button id="btn3" class="game-btn mode-card mode-3">
           <span class="card-top">
@@ -76,11 +77,11 @@
           <span class="card-name">提灯照影</span>
           <span class="card-desc">用脸控光圈，接住落下的目标，避开炸弹</span>
           <span class="card-meta">3 条命 · 单人</span>
-          <span class="card-go">进入</span>
+          <span class="card-go">play</span>
         </button>
       </div>
 
-      <p class="best-line">最高分：照做 <b id="best1">0</b> · 快手 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
+      <p class="best-line">最高分：照做 <b id="best1">0</b> · 双人 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
     </div>
 
     <div class="privacy-bar" id="privacyBar">
@@ -105,7 +106,7 @@
         <p>顶部 6 个小圆点是本关进度：亮绿 = 做对，灰 = 漏掉，空心 = 还没做。连续做对 3 个起每个多给分，最多 +10（也就是一个手势最多拿 20 分）。</p>
       </div>
       <div class="guide-block">
-        <h3>游戏二 · 快手 PK（双人）</h3>
+        <h3>游戏二 · 双人 PK</h3>
         <p>两个人并排站着，一人占画面一边，中间那条竖线就是分界。手落在<b>屏幕左半边算左边玩家，右半边算右边玩家</b>。</p>
         <p>屏幕中间出一个手势，两边都<b>跟着做一样的手势</b>：先做对 +1；做错这一轮该边就不能再答了。谁做得又快又对，谁就赢。</p>
         <p>一局分两段，越到后面越难：</p>
@@ -152,11 +153,54 @@
 
   <div id="status">欢迎！点击"开始游戏"进入</div>
 
+  <!-- 跟随鼠标的暖橙柔光，鼠标经过的地方会亮一点 -->
+  <div id="glow" aria-hidden="true"></div>
+
+  <!-- 自绘光标：用的就是封面上那一套 emoji 里的 👆 -->
+  <div id="cursorHand" aria-hidden="true"><span>👆</span></div>
+
   <script>
     // 底部那条隐私提示点"知道了"就收起
     document.getElementById("privacyOk").onclick = function () {
       document.getElementById("privacyBar").style.display = "none";
     };
+
+    // 鼠标柔光：位置直接写进 transform，避免每帧改 left/top 触发重排；
+    // 只在封面（#intro 可见）时亮起，进游戏后自动隐藏
+    var glowEl = document.getElementById("glow");
+    var introEl = document.getElementById("intro");
+    document.addEventListener("mousemove", function (e) {
+      glowEl.style.transform = "translate(" + e.clientX + "px, " + (e.clientY + 16) + "px)";
+      // #intro 是定位元素，offsetParent 为 null，改用尺寸判断它有没有显示
+      if (introEl.offsetWidth > 0 && introEl.offsetHeight > 0) document.body.classList.add("glow-on");
+      else document.body.classList.remove("glow-on");
+    });
+    document.addEventListener("mouseleave", function () {
+      document.body.classList.remove("glow-on");
+    });
+
+    // 自绘光标：藏掉系统箭头，用一只 👆 跟着鼠标，指尖对准真实指针位置
+    var handEl = document.getElementById("cursorHand");
+    if (handEl) {
+      document.body.classList.add("cursor-none");
+      document.addEventListener("mousemove", function (e) {
+        handEl.style.transform =
+          "translate(" + (e.clientX - 13) + "px, " + (e.clientY - 4) + "px)";
+        document.body.classList.add("hand-on");
+      });
+      document.addEventListener("mouseleave", function () {
+        document.body.classList.remove("hand-on");
+      });
+      // 移到能点的地方，手指轻压一下
+      document.addEventListener("mouseover", function (e) {
+        var t = e.target;
+        var hit = t && t.closest
+          ? t.closest("button, a, input, .game-btn, .nav-link, .privacy-ok")
+          : null;
+        if (hit) handEl.classList.add("hot");
+        else handEl.classList.remove("hot");
+      });
+    }
   </script>
 </body>
 </html>

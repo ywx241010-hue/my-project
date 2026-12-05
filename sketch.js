@@ -462,6 +462,8 @@ function setup() {
   select("#btn1").mouseClicked(startGame1);
   select("#btn2").mouseClicked(startGame2);
   select("#btn3").mouseClicked(startGame3);
+  // 从"选择游戏"退回封面（摄像头保持开着，再点开始可以立刻回到这里）
+  select("#backHome").mouseClicked(backToIntro);
   // 弹窗：玩法指南 / 设置（封面和菜单两处按钮共用同一套开关）
   select("#guideOpen").mouseClicked(openGuide);
   select("#guideOpen2").mouseClicked(openGuide);
@@ -492,6 +494,8 @@ function setup() {
 function startExperience() {
   if (started) {
     // 摄像头和模型已在跑，直接显示"选择游戏"界面
+    // （从菜单退回封面后再点开始会走到这里，必须再把封面收起来，否则封面压在菜单上面）
+    select("#intro").hide();
     showMenu();
     return;
   }
@@ -527,6 +531,141 @@ function showMenu() {
 
 function hideMenu() {
   select("#menu").style("display", "none");
+}
+
+// 退回封面：只切换界面，摄像头不关（再点"开始游戏"会直接回到这个菜单，不用重新授权）
+function backToIntro() {
+  if (g2AutoCamera) { showCamera = false; g2AutoCamera = false; }
+  select("#menu").style("display", "none");
+  select("#intro").style("display", "flex");
+}
+
+// ============ 准备页 ============
+// 从菜单点进任意游戏，先到这一页：摄像头铺满屏幕，一个（双人时两个）手框。
+// 手进框并稳住不到一秒才真正开始 —— 免得一开局题目已经在掉、倒计时已经在走了。
+let readyHoldStart = 0;     // 手停在框里的起始时间（0 = 现在框里没有手）
+let readyInBoxes = [];      // 每个框里有没有手，用来分别给框上色
+
+function enterReady() {
+  gameState = "ready";
+  hideMenu();
+  readyHoldStart = 0;
+  readyInBoxes = [];
+  if (g2AutoCamera) { showCamera = false; g2AutoCamera = false; }
+}
+
+// 手框：单人是中间一个竖长方形；游戏二左右各一个 —— 这个玩法本来就要求两人各站一边
+function readyBoxes() {
+  if (currentGame === 2) {
+    const bw = min(width * 0.28, 300);
+    const bh = bw * 1.25;
+    const y = height * 0.46 - bh * 0.5;
+    return [
+      { x: width * 0.25 - bw / 2, y: y, w: bw, h: bh },
+      { x: width * 0.75 - bw / 2, y: y, w: bw, h: bh },
+    ];
+  }
+  const bw = min(width * 0.44, 480);
+  const bh = bw * 1.15;
+  return [{ x: (width - bw) / 2, y: height * 0.52 - bh * 0.5, w: bw, h: bh }];
+}
+
+function updateReady() {
+  const now = millis();
+  readyInBoxes = readyBoxes().map((b) => {
+    for (const h of hands) {
+      const p = h[9];   // 用掌心判断，比指尖稳
+      if (p && p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) return true;
+    }
+    return false;
+  });
+  // 双人时两个框都得有手（一个人举两只手也算，方便自己单独测）
+  if (!readyInBoxes.every(Boolean)) { readyHoldStart = 0; return; }
+  if (readyHoldStart === 0) readyHoldStart = now;
+  if (now - readyHoldStart > 900) beginCurrentGame();
+}
+
+function beginCurrentGame() {
+  if (currentGame === 1) beginGame1();
+  else if (currentGame === 2) beginGame2();
+  else if (currentGame === 3) beginGame3();
+}
+
+function drawReady() {
+  const now = millis();
+  background(11, 15, 20);
+  // 摄像头铺满屏幕（镜像，和游戏里一致）
+  if (video && video.elt.readyState >= 2) {
+    const vw = video.elt.videoWidth || 640;
+    const vh = video.elt.videoHeight || 480;
+    const s = max(width / vw, height / vh);
+    const dw = vw * s, dh = vh * s;
+    push();
+    translate(width / 2, height / 2);
+    scale(-1, 1);
+    image(video, -dw / 2, -dh / 2, dw, dh);
+    pop();
+  }
+  const boxes = readyBoxes();
+  const ok = readyHoldStart > 0;
+  const two = currentGame === 2;
+
+  // 整屏压暗，再把框内提亮一点（框外的房间暗下去，手才显眼）
+  noStroke();
+  fill(8, 11, 16, 108);
+  rect(0, 0, width, height);
+
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const got = ok || readyInBoxes[i];
+    fill(255, 255, 255, got ? 34 : 20);
+    rect(b.x, b.y, b.w, b.h, 14);
+    // 四角括号：青 = 还没看到手，绿 = 这只手已经就位
+    const c = got ? [110, 231, 168] : [95, 216, 196];
+    const L = 34;
+    noFill();
+    stroke(c[0], c[1], c[2]);
+    strokeWeight(3);
+    line(b.x, b.y + L, b.x, b.y);
+    line(b.x, b.y, b.x + L, b.y);
+    line(b.x + b.w - L, b.y, b.x + b.w, b.y);
+    line(b.x + b.w, b.y, b.x + b.w, b.y + L);
+    line(b.x, b.y + b.h - L, b.x, b.y + b.h);
+    line(b.x, b.y + b.h, b.x + L, b.y + b.h);
+    line(b.x + b.w - L, b.y + b.h, b.x + b.w, b.y + b.h);
+    line(b.x + b.w, b.y + b.h - L, b.x + b.w, b.y + b.h);
+    noStroke();
+  }
+
+  // 标题与说明（放在框上方，离框留一点空）
+  const topY = boxes[0].y;
+  textAlign(CENTER, BOTTOM);
+  fill(244, 248, 250);
+  textSize(two ? 24 : 26);
+  text(ok ? "开始！" : (two ? "两人各站一边，各举一只手" : "把手举进框里"), width / 2, topY - 54);
+  fill(150, 170, 185);
+  textSize(14);
+  text(ok ? "马上开始…" : (two ? "看画面里能看到自己的手，就站好了" : "退后一步，让画面能看到手肘以上"), width / 2, topY - 32);
+
+  // 稳住计时条
+  if (ok) {
+    const p = constrain((now - readyHoldStart) / 900, 0, 1);
+    const pw = min(width * 0.24, 260);
+    const px = width / 2 - pw / 2;
+    const py = boxes[0].y + boxes[0].h + 30;
+    noStroke();
+    fill(255, 255, 255, 32);
+    rect(px, py, pw, 5, 3);
+    fill(110, 231, 168);
+    rect(px, py, pw * p, 5, 3);
+  }
+
+  // 底部提示
+  noStroke();
+  fill(120, 136, 152);
+  textSize(13);
+  textAlign(CENTER, CENTER);
+  text("空格 直接开始   ·   M 返回菜单" + (cameraOk ? "" : "   ·   正在打开摄像头…"), width / 2, height - 34);
 }
 
 // ============ 游戏二 "反着来 · 双人 PK"（2026-12-04 重写）============
@@ -572,8 +711,11 @@ const GESTURE_ARROWS = { ArrowLeft: "rock", ArrowUp: "scissors", ArrowRight: "pa
 
 function startGame2() {
   currentGame = 2;
+  enterReady();
+}
+
+function beginGame2() {
   gameState = "playing";
-  hideMenu();
   lastNewRecord = 0;         // 新一局开始，清掉上一局的新纪录标记
   g2pScoreL = 0;
   g2pScoreR = 0;
@@ -1097,8 +1239,11 @@ let g1FlashGain = 0;                 // 上一次做对拿到的分数（"命中
 
 function startGame1() {
   currentGame = 1;
+  enterReady();
+}
+
+function beginGame1() {
   gameState = "playing";
-  hideMenu();
   lastNewRecord = 0;         // 新一局开始，清掉上一局的新纪录标记
   g1Score = 0;
   g1Level = 0;
@@ -1107,6 +1252,7 @@ function startGame1() {
 }
 
 function startG1Level() {
+  gameState = "playing";     // 输了按 R 重来本关时，结算页也要一起收起来
   const lv = G1_LEVELS[g1Level];
   g1Round = 0;
   g1Correct = 0;
@@ -1429,6 +1575,8 @@ function draw() {
   if (!started) return;
   handsUpdated = false;   // 每帧重置：等 updateHands 拿到新画面才置 true
   updateHands();
+  // 准备页：摄像头全屏 + 手框，手进了框才开始，所以要在画摄像头之前拦下来
+  if (gameState === "ready") { updateReady(); drawReady(); return; }
   // 面部追踪只给第三关用：别的界面开着它只会白白吃掉帧率，手势识别就跟着变卡
   if (currentGame === 3) updateFace();
   if (showCamera) drawCamera();
@@ -1526,6 +1674,12 @@ function keyPressed() {
     if (key === "3") startGame3();
     return;
   }
+  // 准备页：空格直接开始，M 退回选择界面，其他键不往下传
+  if (gameState === "ready") {
+    if (key === " " || keyCode === 32) beginCurrentGame();
+    else if (key === "m" || key === "M") showMenu();
+    return;
+  }
   // 游戏中按 M 随时返回选择界面
   if (gameState === "playing" && (key === "m" || key === "M")) {
     showMenu();
@@ -1543,31 +1697,33 @@ function keyPressed() {
   }
   if (gameState === "gameover") {
     if (key === "r" || key === "R") {
+      // 重开不进准备页：手刚才还在画面里，直接重来
       if (currentGame === 1) {
-        if (g1State === "win") startGame1();
+        if (g1State === "win") beginGame1();
         else startG1Level();
       } else if (currentGame === 2) {
-        startGame2();
+        beginGame2();
       } else if (currentGame === 3) {
-        startGame3();
+        beginGame3();
       }
     }
     if (key === "m" || key === "M") showMenu();
   }
 }
 
-// 游戏结束页：点击画布内"重新挑战"按钮 = 按 R
+// 准备页：点一下画面 = 直接开始
 function mousePressed() {
+  if (gameState === "ready") { beginCurrentGame(); return; }
   if (gameState !== "gameover") return;
   const bx = btnRetry.x, by = btnRetry.y, bw = btnRetry.w, bh = btnRetry.h;
   if (mouseX > bx - bw / 2 && mouseX < bx + bw / 2 && mouseY > by - bh / 2 && mouseY < by + bh / 2) {
     if (currentGame === 1) {
-      if (g1State === "win") startGame1();
+      if (g1State === "win") beginGame1();
       else startG1Level();
     } else if (currentGame === 2) {
-      startGame2();
+      beginGame2();
     } else if (currentGame === 3) {
-      startGame3();
+      beginGame3();
     }
   }
 }
@@ -1836,8 +1992,11 @@ function g3LitHint() {
 
 function startGame3() {
   currentGame = 3;
+  enterReady();
+}
+
+function beginGame3() {
   gameState = "playing";
-  hideMenu();
   lastNewRecord = 0;
   g3State = "intro";
   g3IntroT = millis();

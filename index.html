@@ -5,82 +5,100 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261204zd">
+  <link rel="stylesheet" href="style.css?v=20261205ZH">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261204zd"></script>
+  <script src="sketch.js?v=20261205Z4"></script>
 </head>
 <body>
-  <!-- 封面（大厅）：品牌 + 三个玩法卡片 + 最佳纪录 + 进入按钮 -->
+  <!-- 封面：游戏标题画面 —— 刊头 / 悬浮的三只手 / 错位大字 / 一条行动线 -->
   <div id="intro">
+    <div class="watermark">RPS</div>
     <div id="filewarn">⚠ 检测到你是直接双击文件打开的：浏览器会禁用摄像头，请改用 Live Server 打开（VS Code 安装 Live Server 插件后右键 → Open with Live Server）</div>
-    <div class="card hero">
-      <div class="brand">
-        <h1>石头剪刀布 · 手势对决</h1>
-        <p class="sub">用摄像头玩石头剪刀布 · p5.js + MediaPipe 手势识别</p>
-      </div>
-      <div class="hero-modes">
-        <div class="mode-card">
-          <span class="game-emoji">✋</span>
-          <b>照做</b>
-          <span>屏幕出什么手势，你就做什么（单手 → 双手）</span>
+    <div class="hero">
+      <p class="eyebrow"><span>Rock · Paper · Scissors</span><span>Mid-air · 2026</span></p>
+
+      <div class="stage">
+        <div class="stage-text">
+          <h1 class="display">
+            <b><span class="c1">石</span><span class="c2">头</span><span class="c3">剪</span><span class="c4">刀</span><span class="c5">布</span></b>
+            <span class="display-sub">手势对决</span>
+          </h1>
+          <p class="lede">用摄像头玩石头剪刀布 —— 举手做石头、剪刀、布，机器来判断。<br>p5.js + MediaPipe 手势识别，画面只在你的电脑上处理，不上传。</p>
         </div>
-        <div class="mode-card">
-          <span class="game-emoji">↩️</span>
-          <b>反着来 · 双人 PK</b>
-          <span>两人各站一边，60 秒比谁答对多</span>
-        </div>
-        <div class="mode-card">
-          <span class="game-emoji">🔦</span>
-          <b>提灯照影</b>
-          <span>脸控光圈照亮黑暗，手势接住被照到的目标</span>
+        <div class="hand-row">
+          <span class="hand hand-1">✊</span>
+          <span class="hand hand-2">✌</span>
+          <span class="hand hand-3">✋</span>
         </div>
       </div>
-      <div class="best-stats">
-        <div><b id="best1">0</b><small>照做 · 最高分</small></div>
-        <div><b id="best2">0</b><small>反着来 · 最高分</small></div>
-        <div><b id="best3">0</b><small>提灯 · 最高分</small></div>
-      </div>
-      <p class="tip">键盘兜底：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = 石头剪刀布 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架<br>
-      点击开始后请允许摄像头；退后一点，让摄像头能看到你的手 · 摄像头画面只在本地处理，不上传</p>
-      <p class="tip" style="opacity:.55;font-size:12px">构建 v2 · 2026-12-03</p>
+
       <div class="launch">
+        <button id="start" class="primary-btn">开始游戏</button>
         <button id="guideOpen" class="ghost-btn">玩法指南</button>
         <button id="settingsOpen" class="ghost-btn">设置</button>
-        <button id="start" class="primary-btn">开始游戏 · Start</button>
       </div>
+
+      <p class="tease"><b>01</b> 照做 <span>·</span> <b>02</b> 反着来 <span>·</span> <b>03</b> 提灯</p>
+
+      <p class="best-line">最高分：照做 <b id="best1">0</b> · 反着来 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
+
+      <p class="tip">键盘兜底：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = 石头剪刀布 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架<br>
+      点击开始后请允许摄像头；退后一点，让摄像头能看到你的手 · 摄像头画面只在本地处理，不上传</p>
+      <p class="tip build">构建 v2 · 2026-12-05</p>
     </div>
   </div>
 
-  <!-- 游戏选择界面：已实现的玩法都可以选 -->
+  <!-- 游戏选择界面：三个并排的矩形卡片，整张卡都能点 -->
   <div id="menu" style="display:none">
-    <div class="card">
-      <h2>选择游戏</h2>
-      <p class="sub">选一个玩法开始</p>
-      <div class="menu-grid">
-        <button id="btn1" class="game-btn">
-          <span class="game-emoji">✋</span>
-          <span class="game-name">游戏一 · 照做</span>
-          <span class="game-desc">屏幕出什么手势，你就做什么（单手 → 双手）</span>
+    <div class="hero">
+      <div class="watermark">RPS</div>
+      <p class="eyebrow"><span>Rock · Paper · Scissors</span><span>选择玩法</span></p>
+
+      <h2 class="display small">选择游戏</h2>
+      <p class="lede menu-lede">三个玩法用的是同一套手势，挑一个开始就行。</p>
+
+      <div class="modes">
+        <button id="btn1" class="game-btn mode-card mode-1">
+          <span class="card-top">
+            <span class="card-icon">✊</span>
+            <span class="card-badge">从这开始</span>
+          </span>
+          <span class="card-name">照做</span>
+          <span class="card-desc">屏幕出什么你就做什么，越做越快</span>
+          <span class="card-meta">6 关 · 单人</span>
+          <span class="card-go">进入</span>
         </button>
-        <button id="btn2" class="game-btn">
-          <span class="game-emoji">↩️</span>
-          <span class="game-name">游戏二 · 反着来 PK</span>
-          <span class="game-desc">两人各站一边，60 秒比谁答对多</span>
+        <button id="btn2" class="game-btn mode-card mode-2">
+          <span class="card-top">
+            <span class="card-icon">🏓</span>
+          </span>
+          <span class="card-name">反着来</span>
+          <span class="card-desc">两人各站一边，出跟题目不一样的手势</span>
+          <span class="card-meta">60 秒 · 双人</span>
+          <span class="card-go">进入</span>
         </button>
-        <button id="btn3" class="game-btn">
-          <span class="game-emoji">🔦</span>
-          <span class="game-name">游戏三 · 提灯照影</span>
-          <span class="game-desc">脸控光圈照亮黑暗，手势接住被照到的目标</span>
+        <button id="btn3" class="game-btn mode-card mode-3">
+          <span class="card-top">
+            <span class="card-icon">💡</span>
+          </span>
+          <span class="card-name">提灯照影</span>
+          <span class="card-desc">用脸控光圈，接住落下的目标，避开炸弹</span>
+          <span class="card-meta">3 条命 · 单人</span>
+          <span class="card-go">进入</span>
         </button>
       </div>
+
       <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 反着来 <b>0</b> · 提灯 <b>0</b></p>
-      <div class="launch small">
+
+      <div class="launch">
+        <button id="backHome" class="ghost-btn">← 返回封面</button>
         <button id="guideOpen2" class="ghost-btn">玩法指南</button>
         <button id="settingsOpen2" class="ghost-btn">设置</button>
       </div>
+
       <p class="tip">键盘：按 <kbd>1</kbd> 进游戏一 · 按 <kbd>2</kbd> 进游戏二 · 按 <kbd>3</kbd> 进游戏三 · 游戏中按 <kbd>M</kbd> 返回 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架</p>
     </div>
   </div>
@@ -92,7 +110,7 @@
       <h2>玩法指南</h2>
       <p class="modal-sub">三个游戏，都是用你的手做石头 / 剪刀 / 布</p>
       <div class="guide-block">
-        <h3>✋ 游戏一 · 照做</h3>
+        <h3>游戏一 · 照做</h3>
         <p>屏幕中间显示一个手势，你做出<b>一模一样</b>的手势。</p>
         <p>单手关：屏幕一个目标，做对即过关，时间先慢后快。<br>
         双手关：左右各一个目标，<b>左手做左边的、右手做右边的</b>，两只手同时做对才算。</p>
@@ -101,7 +119,7 @@
         <p>顶部 6 个小圆点是本关进度：亮绿 = 做对，灰 = 漏掉，空心 = 还没做。连续做对 3 个起每个多给分，最多 +10（也就是一个手势最多拿 20 分）。</p>
       </div>
       <div class="guide-block">
-        <h3>↩️ 游戏二 · 反着来 PK（双人）</h3>
+        <h3>游戏二 · 反着来 PK（双人）</h3>
         <p>两个人并排站着，一人占画面一边，中间那条竖线就是分界。手落在<b>屏幕左半边算左边玩家，右半边算右边玩家</b>。</p>
         <p>屏幕中间出一个手势，两边各自出<b>与它不同</b>的手势：出对 +1；出成一样的算错，这一轮该边就不能再答了。</p>
         <p>一局分两段，越到后面越难：</p>
@@ -113,7 +131,7 @@
         <p>没摄像头也能玩：右手按 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 代表左边出石头/剪刀/布，<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd> 代表右边。</p>
       </div>
       <div class="guide-block">
-        <h3>🔦 游戏三 · 提灯照影</h3>
+        <h3>游戏三 · 提灯照影</h3>
         <p>画面是黑的，只有你眼前那圈光能照亮东西。东西从上方飘落，<b>照亮之前都只是一团一样的影子</b>，照亮那一刻才知道是目标还是炸弹。</p>
         <p><b>脸</b>：转头决定光往左还是往右，抬头低头决定光往上还是往下；脸靠近摄像头光圈变小（看得更仔细），后仰光圈变大（一次能扫到更多）。</p>
         <p><b>手</b>：显形后看清它是石头 / 剪刀 / 布，做出<b>同样的手势</b>把它接住；保持同一个手势可以连续接，连击越高分越多。目标会一个接一个地来，后期同屏会有 2～3 个，按命线上的落点刻度先接最靠下的。</p>

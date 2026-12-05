@@ -1,15 +1,27 @@
 /* ============================================================
-   石头剪刀布 · 手势对决 — 深色游戏界面
-   只用课堂上教过的 CSS（flex、渐变、圆角、阴影等基础写法）
+   石头剪刀布 · 手势对决 — 「夜灯」视觉
+   母题：一整晚只有一盏灯亮着，三个玩法都是"在光里用手做事"。
+   只用课堂上教过的 CSS：flex、渐变、圆角、阴影、transition、@media。
+   不用 var()、不用 :checked、不用 clamp()。
    ============================================================ */
+
+/* 色板（全部写死，同一色值全站复用，不要随手取近似色）
+   墨底     #0b0f14
+   面板     #12171e / #171d25
+   暖光     #5fd8c4   更亮 #bff5ec   更深 #3fbfa9
+   月光     #8fc6e8（次要信息、冷色点缀）
+   正文     #eef2f6   次要 #8b95a3
+   对       #6ee7a8   错 #ff7b7b
+*/
 
 html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #101623;
-  color: #e8edf5;
-  font-family: "Avenir Next", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #0b0f14;
+  color: #eef2f6;
+  font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 canvas {
@@ -23,7 +35,9 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(160deg, #101623 0%, #182235 55%, #1d2b42 100%);
+  background:
+    radial-gradient(760px 420px at 50% -10%, rgba(95, 216, 196, 0.13), rgba(95, 216, 196, 0) 72%),
+    linear-gradient(180deg, #0e1319 0%, #0b0f14 62%);
   z-index: 10;
   padding: 16px;
   overflow-y: auto;
@@ -35,162 +49,264 @@ canvas {
   max-width: 640px;
   margin: 0 auto 16px;
   padding: 10px 16px;
-  border: 1px solid #c05656;
-  border-radius: 8px;
-  background: rgba(120, 40, 40, 0.5);
+  border: 1px solid #e0655a;
+  border-radius: 10px;
+  background: rgba(120, 40, 40, 0.42);
   color: #ffd7d7;
   font-size: 0.9rem;
   text-align: left;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
+/* ---------- 卡片面板 ---------- */
 .card {
+  position: relative;
   max-width: 640px;
-  padding: 32px 36px;
-  background: rgba(24, 32, 46, 0.9);
-  border: 2px solid #3fa8e8;
-  border-radius: 16px;
-  box-shadow: 0 0 40px rgba(63, 168, 232, 0.18), 0 12px 32px rgba(0, 0, 0, 0.5);
+  padding: 34px 38px;
+  background: #12171e;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   text-align: center;
 }
 
+/* 标题：无衬线粗体，字距收紧，去掉一切发光 */
 .card h1 {
-  font-size: 2.4rem;
-  margin: 0 0 4px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 0 18px rgba(63, 168, 232, 0.4);
+  font-family: inherit;
+  font-size: 2.5rem;
+  margin: 0 0 8px;
+  letter-spacing: 0.05em;
+  font-weight: 800;
+  color: #f4f8fa;
 }
 
 .card h2 {
-  font-size: 1.8rem;
-  margin: 0;
+  font-family: inherit;
+  font-size: 1.7rem;
+  margin: 0 0 4px;
   letter-spacing: 0.04em;
-  font-weight: 600;
+  font-weight: 800;
+  color: #f4f8fa;
 }
 
 .sub {
-  margin: 6px 0 20px;
-  opacity: 0.82;
-}
-
-.card ul {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 16px;
-  line-height: 2;
-  text-align: left;
-}
-
-.card ul li {
-  padding-left: 26px;
-  position: relative;
-}
-
-.card ul li::before {
-  content: "◆";
-  position: absolute;
-  left: 4px;
-  top: 0;
-  color: #3fa8e8;
-  font-size: 0.7rem;
+  margin: 8px 0 20px;
+  color: #98a3b0;
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
 }
 
 .tip {
-  font-size: 0.9em;
-  opacity: 0.75;
-  margin: 0 0 22px;
+  font-size: 0.88rem;
+  color: #818c99;
+  margin: 0 0 20px;
+  line-height: 1.8;
 }
 
 kbd {
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  padding: 0 6px;
-  font-size: 0.85em;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.82em;
+  color: #e8f0f2;
 }
 
+/* ---------- 按钮 ---------- */
 #start, .primary-btn {
   font-family: inherit;
-  font-size: 1.2rem;
-  padding: 14px 44px;
+  font-size: 1.1rem;
+  padding: 15px 54px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3fa8e8, #2fd4c8);
-  color: #101623;
+  background: #5fd8c4;
+  color: #04211c;
   cursor: pointer;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  box-shadow: 0 6px 20px rgba(63, 168, 232, 0.35);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  transition: transform 0.18s, box-shadow 0.18s, filter 0.18s;
 }
 
 #start:hover, .primary-btn:hover {
-  filter: brightness(1.15);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.5);
+  filter: brightness(1.07);
 }
 
-/* 封面大厅：玩法卡片 + 最佳纪录 + 按钮组 */
+#start:active, .primary-btn:active {
+  transform: translateY(1px) scale(0.99);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.ghost-btn {
+  font-family: inherit;
+  font-size: 0.95rem;
+  padding: 11px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #cfd9de;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.18s;
+}
+
+.ghost-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #f4f8fa;
+  transform: translateY(-1px);
+}
+
+.ghost-btn:active {
+  transform: translateY(1px);
+}
+
+/* ---------- 封面大厅 ---------- */
 .hero {
   max-width: 720px;
+  display: flex;
+  flex-direction: column;
 }
 
 .hero .brand h1 {
   font-size: 2.5rem;
 }
 
+/* 唯一的主按钮：整页最亮的东西就是它，第一眼就知道按哪里 */
+.hero > .launch {
+  margin: 4px 0 26px;
+}
+
+/* 三张玩法卡：上方一块图形区、下方文字，一卡一世界 */
 .hero-modes {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
-  margin: 6px 0 18px;
+  gap: 12px;
+  margin: 0 0 20px;
 }
 
 .mode-card {
-  width: 190px;
+  position: relative;
+  flex: 0 0 200px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 16px 12px;
-  background: rgba(16, 22, 35, 0.6);
-  border: 1px solid rgba(63, 168, 232, 0.45);
-  border-radius: 12px;
+  padding: 0 0 14px;
+  background: #171d25;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.mode-card:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-3px);
+}
+
+/* 图形区：一张暗调手势照片，压住卡片的顶边，文字在下面 */
+.mode-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 96px;
+  margin-bottom: 12px;
+  background: #0a0e12;
+  overflow: hidden;
+}
+
+.mode-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+}
+
+/* 编号：压在图形区左上角，像参考站的圆形角标 */
+.mode-num {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .mode-card b {
-  color: #ffffff;
-  font-size: 1.05rem;
+  color: #f2f6f8;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-align: center;
 }
 
-.mode-card span:last-child {
-  font-size: 0.82rem;
-  opacity: 0.82;
-  line-height: 1.5;
+.mode-desc {
+  margin-top: 3px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  color: #8b95a3;
+  line-height: 1.6;
+  text-align: center;
 }
+
+/* 元信息行：设备 · 时长 · 人数 */
+.mode-meta {
+  width: 100%;
+  margin-top: 10px;
+  padding: 9px 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.72rem;
+  color: #78828f;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
 
 .best-stats {
   display: flex;
   justify-content: center;
-  gap: 26px;
-  margin: 0 0 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 18px;
 }
 
+/* 纪录只做"一行安静的数字"，不做块，免得和上面的卡片抢注意力 */
 .best-stats div {
   display: flex;
   flex-direction: column;
   align-items: center;
+  min-width: 92px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .best-stats b {
-  font-size: 1.9rem;
-  color: #ffc850;
-  text-shadow: 0 0 14px rgba(255, 200, 80, 0.4);
-  line-height: 1.1;
+  font-size: 1.3rem;
+  color: #cfd9de;
+  line-height: 1.2;
 }
 
 .best-stats small {
-  font-size: 0.78rem;
-  opacity: 0.7;
+  font-size: 0.74rem;
+  color: #78828f;
 }
 
 .launch {
@@ -199,6 +315,13 @@ kbd {
   align-items: center;
   gap: 14px;
   flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+/* 菜单页底部键盘说明字多，字号压小一点争取一行放下 */
+#menu .tip {
+  font-size: 0.82rem;
+  line-height: 1.9;
 }
 
 .launch.small {
@@ -206,44 +329,14 @@ kbd {
   margin-bottom: 14px;
 }
 
-.ghost-btn {
-  font-family: inherit;
-  font-size: 1rem;
-  padding: 12px 22px;
-  border: 2px solid #3fa8e8;
-  border-radius: 999px;
-  background: transparent;
-  color: #9fd4f5;
-  cursor: pointer;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
-.ghost-btn:hover {
-  filter: brightness(1.25);
-  background: rgba(63, 168, 232, 0.12);
-}
-
-/* 菜单里的最佳纪录行 */
-.best-line {
-  margin: 0 0 14px;
-  font-size: 0.95rem;
-  opacity: 0.85;
-}
-
-.best-line b {
-  color: #ffc850;
-  font-size: 1.05rem;
-}
-
-/* ---------- 弹窗（玩法指南 / 设置） ---------- */
+/* ---------- 弹窗 ---------- */
 .modal {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(8, 12, 20, 0.78);
+  background: rgba(6, 10, 17, 0.91);
   z-index: 20;
   padding: 20px;
 }
@@ -253,46 +346,50 @@ kbd {
   max-width: 560px;
   max-height: 86vh;
   overflow-y: auto;
-  padding: 28px 30px;
-  background: rgba(24, 32, 46, 0.97);
-  border: 2px solid #3fa8e8;
-  border-radius: 16px;
-  box-shadow: 0 0 44px rgba(63, 168, 232, 0.25), 0 12px 32px rgba(0, 0, 0, 0.5);
+  padding: 30px 32px;
+  background: linear-gradient(180deg, rgba(20, 26, 33, 0.98), rgba(11, 15, 20, 0.99));
+  border: 1px solid rgba(95, 216, 196, 0.26);
+  border-radius: 20px;
+  box-shadow: 0 0 60px rgba(95, 216, 196, 0.12), 0 20px 50px rgba(0, 0, 0, 0.6);
   text-align: left;
 }
 
 .modal-box h2 {
   margin: 0 0 6px;
+  font-family: "Songti SC", "STSong", "SimSun", serif;
   font-size: 1.6rem;
   text-align: center;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.1em;
+  color: #f4f8fa;
 }
 
 .modal-sub {
-  margin: 0 0 16px;
-  opacity: 0.75;
-  font-size: 0.95rem;
+  margin: 0 0 18px;
+  color: #8b95a3;
+  font-size: 0.93rem;
   text-align: center;
 }
 
 .guide-block {
   margin: 0 0 14px;
-  padding: 12px 16px;
-  background: rgba(16, 22, 35, 0.6);
-  border-left: 4px solid #3fa8e8;
-  border-radius: 8px;
-  line-height: 1.65;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border-left: 3px solid #5fd8c4;
+  border-radius: 10px;
+  line-height: 1.75;
 }
 
 .guide-block h3 {
-  margin: 0 0 6px;
-  color: #ffc850;
+  margin: 0 0 8px;
+  color: #5fd8c4;
   font-size: 1.05rem;
+  letter-spacing: 0.03em;
 }
 
 .guide-block p {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 0.92rem;
+  color: #cfdcec;
 }
 
 .guide-block p:last-child {
@@ -300,25 +397,30 @@ kbd {
 }
 
 .modal-foot {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   font-size: 0.82rem;
-  opacity: 0.7;
-  line-height: 1.6;
+  color: #8fa3bb;
+  line-height: 1.7;
 }
 
 .close-btn {
   position: absolute;
   top: 14px;
-  right: 18px;
-  font-size: 1.4rem;
-  background: none;
-  border: none;
-  color: #9fd4f5;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  font-size: 1.3rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(95, 216, 196, 0.22);
+  border-radius: 50%;
+  color: #9fe6d9;
   cursor: pointer;
   line-height: 1;
+  transition: background 0.18s, color 0.18s;
 }
 
 .close-btn:hover {
+  background: rgba(95, 216, 196, 0.16);
   color: #ffffff;
 }
 
@@ -328,41 +430,52 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 14px;
-  padding: 10px 12px;
-  background: rgba(16, 22, 35, 0.6);
-  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border-radius: 10px;
 }
 
 .setting-row label {
-  font-size: 0.95rem;
-  opacity: 0.9;
+  font-size: 0.94rem;
+  color: #cfdcec;
 }
 
 .setting-row input[type="range"] {
   flex: 1;
   min-width: 0;
-  accent-color: #3fa8e8;
+  accent-color: #5fd8c4;
 }
 
 .status-val {
-  font-size: 0.95rem;
-  color: #9fd4f5;
+  font-size: 0.94rem;
+  color: #9fe6d9;
   text-align: right;
 }
 
-/* 状态提示 / status line */
+/* 底部状态提示 */
 #status {
   position: fixed;
   left: 16px;
-  bottom: 12px;
+  bottom: 14px;
   font-size: 0.85rem;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 16, 26, 0.72);
+  border: 1px solid rgba(95, 216, 196, 0.18);
+  color: #9fe6d9;
   pointer-events: none;
   max-width: calc(100vw - 48px);
+}
+
+/* 菜单页左上角的"返回封面"：一个小号的次级按钮，不抢"进入" */
+.back-home {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
 }
 
 /* ---------- 游戏选择界面 ---------- */
@@ -372,7 +485,9 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(160deg, #101623 0%, #182235 55%, #1d2b42 100%);
+  background:
+    radial-gradient(760px 420px at 50% -10%, rgba(95, 216, 196, 0.12), rgba(95, 216, 196, 0) 72%),
+    linear-gradient(180deg, #0e1319 0%, #0b0f14 62%);
   z-index: 9;
   padding: 16px;
   overflow-y: auto;
@@ -380,47 +495,932 @@ kbd {
 
 .menu-grid {
   display: flex;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
   justify-content: center;
-  margin: 10px 0 16px;
+  margin: 12px 0 18px;
+}
+
+/* 菜单页三张卡要能横排一排，所以这一页的版心给宽一点 */
+#menu .card {
+  max-width: 820px;
 }
 
 .game-btn {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: 240px;
-  padding: 24px 16px;
-  background: rgba(24, 32, 46, 0.9);
-  border: 2px solid #3fa8e8;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 0 0 14px;
+  background: #171d25;
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
-  color: #e8edf5;
+  color: #eef2f6;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s;
 }
 
 .game-btn:hover {
-  filter: brightness(1.2);
-  border-color: #7cc6f5;
-  transform: translateY(-2px);
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
-.game-emoji {
-  font-size: 2.8rem;
-  line-height: 1;
+.game-btn:active {
+  transform: translateY(-1px);
+}
+
+/* 菜单卡里的图形区稍矮一点 */
+.game-btn .mode-art {
+  height: 88px;
+  margin-bottom: 10px;
 }
 
 .game-name {
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #f2f6f8;
+  letter-spacing: 0.03em;
 }
 
 .game-desc {
-  font-size: 0.85rem;
-  opacity: 0.8;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  color: #8b95a3;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* 卡片最底部那条"进入"：整宽实心，和封面的开始按钮同一个颜色，一页只有这一个动作色 */
+.play-bar {
+  align-self: stretch;
+  margin: 10px 12px 0;
+  padding: 8px 0;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  background: #5fd8c4;
+  color: #04211c;
+  border: 1px solid #5fd8c4;
+  transition: filter 0.2s;
+}
+
+.game-btn:hover .play-bar {
+  filter: brightness(1.08);
+}
+
+/* 菜单里的最佳纪录行 */
+.best-line {
+  margin: 0 0 14px;
+  font-size: 0.94rem;
+  color: #a8b3c0;
+}
+
+.best-line b {
+  color: #5fd8c4;
+  font-size: 1.05rem;
+}
+
+/* ---------- 手机 / 窄屏 ---------- */
+@media (max-width: 720px) {
+  #intro, #menu {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+
+  .card {
+    padding: 26px 18px;
+    border-radius: 18px;
+  }
+
+  .card h1, .hero .brand h1 {
+    font-size: 2rem;
+    letter-spacing: 0.1em;
+  }
+
+  .sub {
+    letter-spacing: 0.04em;
+  }
+
+  .mode-card {
+    flex: 0 0 auto;
+    width: 100%;
+    padding: 0 14px 14px;
+  }
+
+  .mode-art {
+    height: 88px;
+  }
+
+  .mode-card b {
+    font-size: 1rem;
+  }
+
+  .mode-desc {
+    font-size: 0.84rem;
+  }
+
+  .game-btn {
+    width: 100%;
+  }
+
+  .launch {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  #start, .primary-btn, .ghost-btn {
+    width: 100%;
+  }
+
+  .best-stats {
+    gap: 8px;
+  }
+
+  .best-stats div {
+    flex: 1;
+    padding: 8px 6px;
+  }
+
+  .best-stats b {
+    font-size: 1.25rem;
+  }
+}
+
+/* ============================================================
+   封面 · 海报式排版（2026-12-05 重做）
+   思路：不再把内容装进一张居中的圆角卡片，而是直接排在页面上，
+   用「刊头细线 → 96px 大字 → 行动线 → 三行目录」把版面切成几块，
+   像一页展览海报。空出来的地方留给留白，比堆组件更有设计感。
+   ============================================================ */
+
+#intro {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(860px 520px at 8% -12%, rgba(95, 216, 196, 0.15), rgba(95, 216, 196, 0) 66%),
+    linear-gradient(180deg, #0d1218 0%, #0b0f14 58%);
+}
+
+/* 右下角一个极淡的大字水印，给空背景一点"印上去"的层次 */
+.watermark {
+  position: absolute;
+  right: -0.05em;
+  bottom: -0.33em;
+  font-size: 210px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.016);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.hero {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 44px 52px 56px;
+  display: block;
+  text-align: left;
+  flex-direction: row;
+}
+
+/* 刊头：一行极小的全大写英文压在细线上，杂志/画册的常规做法 */
+.eyebrow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #75818d;
+  margin: 0 0 52px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* 主标题：96px、行高 0.96、字距略收紧。字号与正文拉开十几倍，是"海报感"的来源 */
+.display {
+  font-family: inherit;
+  margin: 0;
+  font-size: 84px;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  font-weight: 800;
+  color: #f6f9fb;
+}
+
+.lede {
+  margin: 24px 0 0;
+  max-width: 560px;
+  font-size: 0.95rem;
+  line-height: 1.95;
+  color: #8b96a2;
+}
+
+/* 行动线：主按钮做成方角实心块，右边跟两个弱化的文字按钮 */
+.hero .launch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 30px 0 0;
+}
+
+#start {
+  border-radius: 8px;
+  padding: 18px 44px;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.hero .ghost-btn {
+  border-radius: 8px;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: transparent;
+}
+
+/* 三行玩法目录：一行一条、行间细线，比三张并排卡片安静得多 */
+.modes {
+  margin: 52px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mode-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background 0.22s;
+}
+
+.mode-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.row-num {
+  flex: 0 0 62px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(95, 216, 196, 0.42);
+  transition: color 0.22s;
+}
+
+.row-name {
+  flex: 0 0 108px;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f2f6f8;
+}
+
+.row-desc {
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: #8b96a2;
+}
+
+.row-meta {
+  flex: 0 0 auto;
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  color: #6d7884;
+  white-space: nowrap;
+}
+
+/* 缩略图压成灰暗的小方块，鼠标放上去才亮起来 */
+.row-art {
+  flex: 0 0 96px;
+  height: 58px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #0a0e12;
+}
+
+.row-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 58%;
+  opacity: 0.5;
+  transition: opacity 0.25s;
+}
+
+.mode-row:hover .row-art img {
+  opacity: 1;
+}
+
+.best-line {
+  margin: 26px 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  color: #75818d;
+}
+
+.best-line b {
+  margin: 0 6px 0 2px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #eaf0f3;
+}
+
+.hero .tip {
+  margin: 26px 0 0;
+  max-width: 720px;
+  font-size: 0.78rem;
+  line-height: 1.95;
+  color: #6a7581;
+}
+
+.hero .tip.build {
+  margin: 10px 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: #4f5a66;
+}
+
+#filewarn {
+  box-sizing: border-box;
+  max-width: 1060px;
+  margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .hero { padding: 32px 24px 40px; }
+  .display { font-size: 54px; }
+  .eyebrow { margin-bottom: 40px; font-size: 9px; letter-spacing: 0.2em; }
+  .modes { margin-top: 48px; }
+  .row-art { display: none; }
+  .row-name { flex: 0 0 76px; font-size: 1.15rem; }
+  .row-num { flex: 0 0 34px; }
+}
+
+/* 宽屏上标题再放大一档，海报的气势才够 */
+@media (min-width: 1100px) {
+  .display { font-size: 92px; }
+  .hero { padding: 56px 64px 64px; }
+}
+
+.mode-row:hover .row-num {
+  color: rgba(95, 216, 196, 0.9);
+}
+
+/* ---------- 选择界面：沿用封面那套海报排版 ---------- */
+#menu {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(860px 520px at 88% -12%, rgba(95, 216, 196, 0.12), rgba(95, 216, 196, 0) 66%),
+    linear-gradient(180deg, #0d1218 0%, #0b0f14 58%);
+}
+
+.display.small {
+  font-size: 58px;
+  line-height: 1.1;
+  margin: 0 0 42px;
+  text-shadow: none;
+}
+
+/* 整行都是按钮：去掉 button 自带的外框和居中，让它长得像一条目录 */
+.game-btn.mode-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 18px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0;
+  color: #eef2f6;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.game-btn.mode-row:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.row-go {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  color: #5fd8c4;
+  opacity: 0.5;
+  transition: opacity 0.22s;
+}
+
+.game-btn.mode-row:hover .row-go {
+  opacity: 1;
+}
+
+/* ============================================================
+   入场动效：打开页面时，版面自上而下依次浮现
+   @keyframes 定义一个"从哪儿到哪儿"的动画（透明+下移 18px → 实体+原位），
+   再给每个元素挂上它，用 animation-delay 错开时间，就形成先后顺序。
+   fill-mode 的 both 保证延迟期间保持透明、播完停在最终状态。
+   ============================================================ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.eyebrow,
+.display,
+.lede,
+.hero .launch,
+.best-line,
+.hero .tip,
+.mode-row {
+  animation: rise 0.7s ease-out both;
+}
+
+.eyebrow { animation-delay: 0.04s; }
+.display { animation-delay: 0.12s; }
+.lede { animation-delay: 0.26s; }
+.hero .launch { animation-delay: 0.34s; }
+.mode-row.mode-1 { animation-delay: 0.44s; }
+.mode-row.mode-2 { animation-delay: 0.52s; }
+.mode-row.mode-3 { animation-delay: 0.60s; }
+.best-line { animation-delay: 0.68s; }
+.hero .tip { animation-delay: 0.76s; }
+
+/* ============================================================
+   封面 · 游戏标题画面（2026-12-05 再改）
+   上一版太像展览海报，不像游戏。这一版把"手势"搬回主视觉：
+   右边三只手在空中轻轻浮着（各自不同节奏），左边标题做成游戏 logo
+   的样子（每个字轻微错位 + 一层青色错版影子），下面一行玩法预告。
+   ============================================================ */
+
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 44px;
+}
+
+.stage-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hand-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.hand {
+  display: block;
+  line-height: 1;
+  user-select: none;
+}
+
+.hand-1 { font-size: 104px; animation: bobA 5.2s ease-in-out infinite; }
+.hand-2 { font-size: 132px; animation: bobB 4.4s ease-in-out infinite; }
+.hand-3 { font-size: 108px; animation: bobC 5.8s ease-in-out infinite; }
+
+@keyframes bobA {
+  0%, 100% { transform: translateY(0) rotate(-9deg); }
+  50% { transform: translateY(-13px) rotate(-9deg); }
+}
+
+@keyframes bobB {
+  0%, 100% { transform: translateY(-6px) rotate(5deg); }
+  50% { transform: translateY(8px) rotate(5deg); }
+}
+
+@keyframes bobC {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-10px) rotate(-4deg); }
+}
+
+/* 标题：五个字各自微调位置和角度，像是手动贴上去的；背后压一层青色错版影子 */
+.display {
+  font-size: 84px;
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #f6f9fb;
+  text-shadow: 8px 8px 0 rgba(95, 216, 196, 0.17);
+}
+
+.display b {
+  display: block;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.display b span {
+  display: inline-block;
+}
+
+.c1 { transform: translateY(-6px) rotate(-2.5deg); }
+.c2 { transform: translateY(5px) rotate(1.5deg); }
+.c3 { transform: translateY(-4px) rotate(-1deg); }
+.c4 { transform: translateY(6px) rotate(2deg); }
+.c5 { transform: translateY(-5px) rotate(-1.5deg); }
+
+/* 第二行：同样大、但细体 + 拉开字距，和上一行的粗黑对撞 */
+.display-sub {
+  display: block;
+  margin-top: 14px;
+  font-size: 1em;
+  font-weight: 300;
+  letter-spacing: 0.2em;
+  color: #c2ccd5;
+  text-shadow: none;
+}
+
+.tease {
+  margin: 30px 0 0;
+  font-size: 0.84rem;
+  letter-spacing: 0.14em;
+  color: #808d9a;
+}
+
+.tease b {
+  margin-right: 2px;
+  font-weight: 700;
+  color: #5fd8c4;
+}
+
+/* 中等宽度：横排放不下五个大字了，三只手挪到标题上方 */
+@media (max-width: 1000px) {
+  .stage {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 26px;
+  }
+  .hand-row {
+    width: 100%;
+    justify-content: space-between;
+  }
+  /* 剪刀那只往上提一点，三只手不成一条直线 */
+  .hand-2 {
+    margin-bottom: 26px;
+  }
+  .hand-1 { font-size: 96px; }
+  .hand-2 { font-size: 116px; }
+  .hand-3 { font-size: 100px; }
+  .display { font-size: 72px; }
+}
+
+/* 窄屏：三只手挪到标题上方，字号再收一档 */
+@media (max-width: 700px) {
+  .stage {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 18px;
+  }
+  .hand-1 { font-size: 76px; }
+  .hand-2 { font-size: 92px; }
+  .hand-3 { font-size: 80px; }
+  .display { font-size: 54px; }
+}
+
+/* ============================================================
+   选择界面 2.0：给每一行配一只手势图标，让它一眼看去是"游戏菜单"
+   而不是一张表格。第一行标"从这开始"，并用极淡的青底提示它是推荐入口。
+   ============================================================ */
+
+.display.small {
+  margin: 0 0 16px;
+}
+
+.menu-lede {
+  margin: 0 0 34px;
+  max-width: 520px;
+  font-size: 0.88rem;
+  line-height: 1.8;
+  color: #8b96a2;
+}
+
+.game-btn.mode-row {
+  padding: 20px 12px;
+  gap: 18px;
+}
+
+/* 每行开头的大手势图标：平时安静，鼠标经过才歪一下、放大一点 */
+.row-icon {
+  flex: 0 0 72px;
+  font-size: 52px;
+  line-height: 1;
+  text-align: center;
+  user-select: none;
+  transition: transform 0.25s;
+}
+
+.game-btn.mode-row:hover .row-icon {
+  transform: scale(1.14) rotate(-6deg);
+}
+
+/* 名称下面挂一个小标签，用来引导新手从哪一关开始 */
+.row-name {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f2f6f8;
+}
+
+.row-badge {
+  padding: 1px 6px;
+  border: 1px solid rgba(95, 216, 196, 0.45);
+  border-radius: 3px;
+  font-size: 0.62rem;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  color: #5fd8c4;
+}
+
+.row-meta {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+}
+
+/* "进入"做成一个真的小块，鼠标经过时整块变成实心青 */
+.game-btn.mode-row .row-go {
+  flex: 0 0 auto;
+  padding: 7px 15px;
+  border: 1px solid rgba(95, 216, 196, 0.42);
+  border-radius: 5px;
+  background: rgba(95, 216, 196, 0.12);
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: #7ee8d6;
+  opacity: 1;
+  transition: background 0.22s, color 0.22s, border-color 0.22s;
+}
+
+.game-btn.mode-row:hover .row-go {
+  background: #5fd8c4;
+  border-color: #5fd8c4;
+  color: #04211c;
+}
+
+/* 推荐入口：第一行铺一层几乎看不见的青底 */
+.game-btn.mode-1 {
+  background: rgba(95, 216, 196, 0.045);
+}
+
+/* ============================================================
+   窄屏（手机 / 窄窗口）：一行放不下五样东西，改成"图标+名称+进入"在上、
+   描述和元信息排到下面一行，读起来更顺。
+   ============================================================ */
+@media (max-width: 720px) {
+  .display.small {
+    font-size: 44px;
+  }
+
+  .menu-lede {
+    margin-bottom: 24px;
+    font-size: 0.82rem;
+  }
+
+  .game-btn.mode-row {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 16px 14px;
+  }
+
+  .row-icon {
+    flex: 0 0 46px;
+    font-size: 36px;
+  }
+
+  .row-name {
+    flex: 1 1 110px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.08rem;
+  }
+
+  .row-go {
+    order: 0;
+    margin-left: auto;
+    padding: 6px 12px;
+  }
+
+  .row-desc {
+    order: 2;
+    flex: 1 1 100%;
+    font-size: 0.82rem;
+    white-space: normal;
+  }
+
+  .row-desc,
+  .row-meta {
+    text-align: left;
+    padding-left: 58px;
+  }
+
+  .row-meta {
+    order: 3;
+    flex: 1 1 100%;
+    font-size: 0.7rem;
+  }
+}
+
+/* ============================================================
+   选择界面：三张并排的矩形卡片
+   三张卡等宽（flex: 1 1 0），卡内所有内容左对齐、自上而下排；
+   卡底的"进入"条固定在底部，所以三张卡无论描述长短，底边都对齐。
+   ============================================================ */
+.modes {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  margin: 42px 0 0;
+  border-top: none;
+}
+
+.game-btn.mode-card {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  gap: 0;
+  align-items: flex-start;
+  padding: 24px 22px 20px;
+  background: #12171e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  text-align: left;
+  animation: fadein 0.6s ease-out both;
+  transition: background 0.22s, border-color 0.22s, transform 0.22s;
+}
+
+.game-btn.mode-card:hover {
+  background: #171d25;
+  border-color: rgba(95, 216, 196, 0.38);
+  transform: translateY(-3px);
+}
+
+/* 第一张卡是推荐入口：底色偏青、描边更亮 */
+.game-btn.mode-card.mode-1 {
+  background: #131e1d;
+  border-color: rgba(95, 216, 196, 0.28);
+}
+
+.game-btn.mode-card.mode-1:hover {
+  background: #162322;
+  border-color: rgba(95, 216, 196, 0.55);
+}
+
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.game-btn.mode-card.mode-1 { animation-delay: 0.34s; }
+.game-btn.mode-card.mode-2 { animation-delay: 0.42s; }
+.game-btn.mode-card.mode-3 { animation-delay: 0.5s; }
+
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.card-icon {
+  font-size: 44px;
+  line-height: 1;
+  user-select: none;
+  transition: transform 0.25s;
+}
+
+.game-btn.mode-card:hover .card-icon {
+  transform: scale(1.1) rotate(-6deg);
+}
+
+.card-badge {
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(95, 216, 196, 0.42);
+  border-radius: 3px;
+  font-size: 0.6rem;
   line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: #5fd8c4;
+  white-space: nowrap;
+}
+
+.card-name {
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #f4f8fa;
+}
+
+.card-desc {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: #8b96a2;
+}
+
+.card-meta {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: #6d7884;
+}
+
+.card-go {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 0;
+  border: 1px solid rgba(95, 216, 196, 0.36);
+  border-radius: 5px;
+  background: rgba(95, 216, 196, 0.1);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: #7ee8d6;
+  text-align: center;
+  transition: background 0.22s, color 0.22s, border-color 0.22s;
+}
+
+.game-btn.mode-card:hover .card-go {
+  background: #5fd8c4;
+  border-color: #5fd8c4;
+  color: #04211c;
+}
+
+/* 窗口不够宽时：先把卡片内容压缩一点，仍然三张并排；
+   再窄（680 以下）才竖着排成一列。卡片自己换行，不写第二套 HTML。 */
+@media (max-width: 900px) {
+  .modes {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .game-btn.mode-card {
+    flex: 1 1 200px;
+    padding: 20px 18px 16px;
+  }
+
+  .card-icon {
+    font-size: 34px;
+  }
+
+  .card-name {
+    font-size: 1.22rem;
+  }
+
+  .card-desc {
+    font-size: 0.78rem;
+  }
+
+  .card-go {
+    font-size: 0.74rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .modes {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 26px;
+  }
+
+  .game-btn.mode-card {
+    flex: 1 1 auto;
+  }
 }

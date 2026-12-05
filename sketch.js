@@ -453,7 +453,7 @@ function onGestureChanged(g) {
 
 // ============ 公共基础 3：游戏外壳 ============
 let gameState = "menu";    // menu（选择游戏）/ playing / gameover
-let currentGame = 0;       // 0 = 选择界面, 1 = 游戏一·照做, 2 = 游戏二·反着来
+let currentGame = 0;       // 0 = 选择界面, 1 = 游戏一·照做, 2 = 游戏二·快手 PK
 
 function setup() {
   createCanvas(windowWidth, windowHeight);
@@ -668,9 +668,9 @@ function drawReady() {
   text("空格 直接开始   ·   M 返回菜单" + (cameraOk ? "" : "   ·   正在打开摄像头…"), width / 2, height - 34);
 }
 
-// ============ 游戏二 "反着来 · 双人 PK"（2026-12-04 重写）============
-// 规则：屏幕中间一条中线，两个人各站一边。屏幕出一个手势，两人各自出"与它不同"的手势。
-// 出对的一方 +1；出成一样的算错，本轮该边就不能再答了。60 秒结束，比分高者胜。
+// ============ 游戏二 "快手 PK"（双人）============
+// 规则：屏幕中间一条中线，两个人各站一边。屏幕出一个手势，两人跟着出"一样"的手势。
+// 先做对的一方 +1（抢的就是快）；做错这一轮该边就不能再答了。60 秒结束，比分高者胜。
 // 判定用"屏幕左右半边"：手落在画布左半边就算左边玩家，不看它是左手还是右手
 // —— 两个人各出一只右手很常见，MediaPipe 的 Left/Right 在这里根本不靠谱。
 const G2P_TIME = 60;                 // 一局秒数
@@ -680,7 +680,7 @@ const G2P_PHASE1 = 30;               // 前 30 秒是第 1 段（两边同一个
 
 let g2pEndT = 0;                     // 整局结束时间
 let g2pTargetL = "rock";             // 左边这一轮的目标
-let g2pTargetR = "scissors";         // 右边这一轮的目标（一定和左边不同）
+let g2pTargetR = "scissors";         // 右边这一轮的目标（第 2 段和左边不同）
 let g2pRoundStartT = 0;              // 本轮开始时间（本轮内发生的手势动作才算数）
 let g2pRoundLen = 3;                 // 本轮时限（秒）
 let g2pRoundIdx = 0;                 // 第几轮
@@ -746,22 +746,19 @@ function startG2PRound() {
   g2pRoundIdx++;
   // 时限：每 5 轮缩 0.25 秒，最快 1.5 秒
   g2pRoundLen = max(G2P_ROUND_MIN, G2P_ROUND0 - floor((g2pRoundIdx - 1) / 5) * 0.25);
-  // 两边各出各的题，而且一定不同：同屏两个目标，各看自己那半边，谁也不受干扰。
-  // 出题有 65% 概率直接出该方正比着的那个，逼他换手 —— 不然守着一个手势不动，谁也错不了
-  let a = random(GESTURES);
-  if (g2pNowL !== "none" && random() < 0.65) a = g2pNowL;
-  if (a === g2pTargetL) a = random(GESTURES.filter((x) => x !== a));   // 别连着两轮同一个
-  // 第 1 段：两边出同一个题，谁都能照着做，先热身
+  // 出的题要"两边手上都没有"，才逼得人必须动一下；
+  // 也不能连着两轮同一个，否则举着一个不动就一直得分。
+  let pool = GESTURES.filter((x) => x !== g2pNowL && x !== g2pNowR && x !== g2pTargetL);
+  if (!pool.length) pool = GESTURES.filter((x) => x !== g2pTargetL);
+  if (!pool.length) pool = GESTURES.slice();
+  let a = random(pool);
+  // 第 1 段：两边同一个题，各自跟着做，先热身
   let b = a;
   if (g2pPhase === 2) {
-    // 第 2 段：两边各出各的题，而且一定不同，谁也不受干扰
-    b = random(GESTURES);
-    if (g2pNowR !== "none" && random() < 0.65) b = g2pNowR;
-    let guard = 0;
-    while (guard < 20 && (b === a || b === g2pTargetR)) {
-      b = random(GESTURES);
-      guard++;
-    }
+    // 第 2 段：两边各出各的题，各做各的，互不干扰
+    let pool2 = GESTURES.filter((x) => x !== g2pNowR && x !== a);
+    if (!pool2.length) pool2 = GESTURES.filter((x) => x !== a);
+    b = random(pool2);
   }
   g2pTargetL = a;
   g2pTargetR = b;
@@ -815,7 +812,7 @@ function g2pReadSides() {
 
 // 某个玩家这一轮出拳了：跟他自己那半边的题比，各算各的对错
 function g2pDecide(side, g, now) {
-  const ok = g !== (side === "L" ? g2pTargetL : g2pTargetR);
+  const ok = g === (side === "L" ? g2pTargetL : g2pTargetR);
   if (g2pResT === 0) g2pResT = now;      // 这一轮第一次出结果的时间，用来决定什么时候换下一题
   if (side === "L") {
     g2pResL = ok ? "ok" : "bad";
@@ -876,7 +873,7 @@ function refreshBestDom() {
   set("best2", best.g2);
   set("best3", best.g3);
   const line = document.getElementById("menuBest");
-  if (line) line.innerHTML = "最佳纪录：照做 <b>" + best.g1 + "</b> · 反着来 <b>" + best.g2 + "</b> · 提灯 <b>" + best.g3 + "</b>";
+  if (line) line.innerHTML = "最佳纪录：照做 <b>" + best.g1 + "</b> · 快手 <b>" + best.g2 + "</b> · 提灯 <b>" + best.g3 + "</b>";
 }
 
 // ==================== 音效（Web Audio，不额外引库；音量由设置面板控制） ====================
@@ -1011,14 +1008,14 @@ function updateGame2() {
   }
 
   // 本轮判定：只有"本轮开始之后"做出的动作才算，手一直举着不动不算（那等于没出拳）
-  // 判对立刻给反馈；判错（出成和目标一样）要求这个手势已经稳住 300 毫秒，
-  // 这样"手上还没换完"绝不会被冤枉成出成一样的
+  // 做对就立刻给分（抢的就是快）；做错反而要求这个手势已经稳住 300 毫秒，
+  // 这样"手上还没换完"绝不会被冤枉成做错
   if (g2pResL === "idle" && g2pActL.t >= g2pRoundStartT && now - g2pActL.t < 1200) {
-    if (g2pActL.g !== g2pTargetL) g2pDecide("L", g2pActL.g, now);
+    if (g2pActL.g === g2pTargetL) g2pDecide("L", g2pActL.g, now);
     else if (dL >= 300 && g2pActL.s >= 0.68) g2pDecide("L", g2pActL.g, now);
   }
   if (g2pResR === "idle" && g2pActR.t >= g2pRoundStartT && now - g2pActR.t < 1200) {
-    if (g2pActR.g !== g2pTargetR) g2pDecide("R", g2pActR.g, now);
+    if (g2pActR.g === g2pTargetR) g2pDecide("R", g2pActR.g, now);
     else if (dR >= 300 && g2pActR.s >= 0.68) g2pDecide("R", g2pActR.g, now);
   }
 
@@ -1074,15 +1071,15 @@ function drawGame2() {
   if (g2pPhase === 1) {
     drawGestureRing(midX, 140, 62, g2pTargetL, null, null);
     fill(140, 200, 255); textSize(13);
-    text("两边都出别的 · 第 1 段", midX, 218);
+    text("两边都做这个 · 第 1 段", midX, 218);
   } else {
     const cL = color(63, 168, 232);
     const cR = color(255, 170, 90);
     drawGestureRing(midX * 0.5, 140, 52, g2pTargetL, null, cL);
     drawGestureRing(midX * 1.5, 140, 52, g2pTargetR, null, cR);
     fill(150, 175, 205); textSize(13);
-    text("蓝圈 · 出别的", midX * 0.5, 204);
-    text("橙圈 · 出别的", midX * 1.5, 204);
+    text("蓝圈 · 做这个", midX * 0.5, 204);
+    text("橙圈 · 做这个", midX * 1.5, 204);
     fill(255, 200, 120); textSize(13);
     text("第 2 段 · 各出各的题", midX, 226);
   }
@@ -1167,7 +1164,7 @@ function g2pDrawSide(cx, side) {
     text("✓ +1", cx, cy + 100);
   } else if (res === "bad") {
     fill(255, 110, 110); textSize(24);
-    text("✗ 出成一样的", cx, cy + 100);
+    text("✗ 做错了", cx, cy + 100);
   } else {
     if (g !== "none") {
       fill(120, 140, 170); textSize(17);
@@ -1192,7 +1189,7 @@ function drawGameOver2() {
   text("左边玩家 : 右边玩家", width / 2, height / 2 - 30);
   if (lastNewRecord === 2) { fill(255, 200, 80); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 + 6); }
   fill(150, 175, 205); textSize(15);
-  text("规则：两边各有自己的题 · 出成一样的这轮就废了", width / 2, height / 2 + 44);
+  text("规则：跟着屏幕做一样的手势 · 做错这轮该边就废了", width / 2, height / 2 + 44);
   // 重新挑战按钮（可点击，也可按 R）
   btnRetry = { x: width / 2, y: height / 2 + 108, w: 240, h: 58 };
   noStroke();

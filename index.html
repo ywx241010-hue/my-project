@@ -10,7 +10,7 @@
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261205Z4"></script>
+  <script src="sketch.js?v=20261205Z6"></script>
 </head>
 <body>
   <!-- 封面：游戏标题画面 —— 刊头 / 悬浮的三只手 / 错位大字 / 一条行动线 -->
@@ -41,9 +41,9 @@
         <button id="settingsOpen" class="ghost-btn">设置</button>
       </div>
 
-      <p class="tease"><b>01</b> 照做 <span>·</span> <b>02</b> 反着来 <span>·</span> <b>03</b> 提灯</p>
+      <p class="tease"><b>01</b> 照做 <span>·</span> <b>02</b> 快手 <span>·</span> <b>03</b> 提灯</p>
 
-      <p class="best-line">最高分：照做 <b id="best1">0</b> · 反着来 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
+      <p class="best-line">最高分：照做 <b id="best1">0</b> · 快手 <b id="best2">0</b> · 提灯 <b id="best3">676</b></p>
 
       <p class="tip">键盘兜底：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> = 石头剪刀布 · <kbd>C</kbd> 手势识别线 · <kbd>V</kbd> 摄像头 · <kbd>K</kbd> 骨架<br>
       点击开始后请允许摄像头；退后一点，让摄像头能看到你的手 · 摄像头画面只在本地处理，不上传</p>
@@ -75,8 +75,8 @@
           <span class="card-top">
             <span class="card-icon">🏓</span>
           </span>
-          <span class="card-name">反着来</span>
-          <span class="card-desc">两人各站一边，出跟题目不一样的手势</span>
+          <span class="card-name">快手 PK</span>
+          <span class="card-desc">两人各站一边，跟屏幕做同一个手势，比谁快</span>
           <span class="card-meta">60 秒 · 双人</span>
           <span class="card-go">进入</span>
         </button>
@@ -91,7 +91,7 @@
         </button>
       </div>
 
-      <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 反着来 <b>0</b> · 提灯 <b>0</b></p>
+      <p id="menuBest" class="best-line">最佳纪录：照做 <b>0</b> · 快手 <b>0</b> · 提灯 <b>0</b></p>
 
       <div class="launch">
         <button id="backHome" class="ghost-btn">← 返回封面</button>
@@ -119,9 +119,9 @@
         <p>顶部 6 个小圆点是本关进度：亮绿 = 做对，灰 = 漏掉，空心 = 还没做。连续做对 3 个起每个多给分，最多 +10（也就是一个手势最多拿 20 分）。</p>
       </div>
       <div class="guide-block">
-        <h3>游戏二 · 反着来 PK（双人）</h3>
+        <h3>游戏二 · 快手 PK（双人）</h3>
         <p>两个人并排站着，一人占画面一边，中间那条竖线就是分界。手落在<b>屏幕左半边算左边玩家，右半边算右边玩家</b>。</p>
-        <p>屏幕中间出一个手势，两边各自出<b>与它不同</b>的手势：出对 +1；出成一样的算错，这一轮该边就不能再答了。</p>
+        <p>屏幕中间出一个手势，两边都<b>跟着做一样的手势</b>：先做对 +1；做错这一轮该边就不能再答了。谁做得又快又对，谁就赢。</p>
         <p>一局分两段，越到后面越难：</p>
         <p><b>第 1 段（前 30 秒）</b>：屏幕正中一个大圈，两边出<b>同一个题</b>，先热身。</p>
         <p><b>第 2 段（后 30 秒）</b>：分成左右两个圈，左边蓝圈是左边玩家的题，右边橙圈是右边玩家的题，两边<b>题不一样</b>，各算各的对错，互不干扰。</p>

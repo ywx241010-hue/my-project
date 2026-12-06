@@ -491,8 +491,6 @@ function drawEndButtons(label, cy) {
   fill(10, 12, 12);
   textSize(19);
   text(label, xMain, cy - 1);
-  textSize(10);
-  text("R", xMain + wMain / 2 - 18, cy + h / 2 - 14);
 
   // 次按钮：描边胶囊，hover 时描边变青并填一层很淡的青
   if (hovHome) {
@@ -508,9 +506,13 @@ function drawEndButtons(label, cy) {
   fill(hovHome ? color(79, 232, 245) : color(200, 190, 175));
   textSize(16);
   text("回封面", xHome, cy - 1);
-  fill(hovHome ? color(79, 232, 245, 200) : color(150, 142, 128));
-  textSize(10);
-  text("M", xHome + wHome / 2 - 16, cy + h / 2 - 13);
+
+  // 快捷键统一收在屏幕底部一行小字里，按钮上不再挂字母：
+  // 缩到底边不抢眼，但字号还得让人一眼扫得到，太细太淡等于白写
+  noStroke();
+  fill(158, 150, 138, 235);
+  textSize(13);
+  text("R 重玩 · M 回封面", width / 2, height - 26);
   pop();
 }
 
@@ -1236,19 +1238,28 @@ function drawGame2() {
   for (let y = 0; y < height; y += 20) line(midX, y, midX, y + 10);
   noStroke();
 
-  // 左右上角：大分数 + 玩家名，颜色就是各自那半边
-  textAlign(CENTER, TOP);
+  // 左右上角：大分数 + 玩家名，颜色就是各自那半边。
+  // 分数用默认无衬线体加粗（BOLD），比正文大一大截，扫一眼就读得出来。
+  push();
+  textStyle(BOLD);
+  textSize(72);
+  textAlign(LEFT, TOP);
   fill(G2P_C_L[0], G2P_C_L[1], G2P_C_L[2]);
-  textSize(56);
-  text(g2pScoreL, 66, 10);
-  textSize(13);
-  text("玩 家 1", 66, 78);
-
+  text(g2pScoreL, 26, 18);
+  textAlign(RIGHT, TOP);
   fill(G2P_C_R[0], G2P_C_R[1], G2P_C_R[2]);
-  textSize(56);
-  text(g2pScoreR, width - 66, 10);
+  text(g2pScoreR, width - 26, 18);
+
+  // 玩家名小一号、不加粗，别跟数字抢
+  textStyle(NORMAL);
   textSize(13);
-  text("玩 家 2", width - 66, 78);
+  textAlign(LEFT, TOP);
+  fill(G2P_C_L[0], G2P_C_L[1], G2P_C_L[2]);
+  text("玩 家 1", 28, 108);
+  textAlign(RIGHT, TOP);
+  fill(G2P_C_R[0], G2P_C_R[1], G2P_C_R[2]);
+  text("玩 家 2", width - 28, 108);
+  pop();
 
   // 题目卡：第 1 段两边同一题，一张卡居中；第 2 段各出各的，左右各一张（描边各用各的颜色）
   const frac = constrain(1 - (now - g2pRoundStartT) / (g2pRoundLen * 1000), 0, 1);
@@ -1381,7 +1392,7 @@ function drawGameOver2() {
   fill(150, 150, 150); textSize(32); text(":", width / 2, height / 2 - 98);
   if (lastNewRecord === 2) { fill(234, 190, 92); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 - 22); }
   fill(160, 155, 145); textSize(14);
-  text("前 30 秒抢同一题 · 之后各做各的", width / 2, height / 2 + 24);
+  text("前 " + G2P_PHASE1 + " 秒抢同一题 · 之后各做各的", width / 2, height / 2 + 24);
   drawEndButtons("重新挑战", height / 2 + 96);
   pop();
 }
@@ -2016,72 +2027,67 @@ const G3_CFG = {
   lightBase: 0.26,          // 光圈基准半径（画面短边倍数）：原来 0.30，直径占了半个屏，太挡
   zoomMin: 0.78,            // 脸离得最远时光圈缩小到基准的多少
   zoomMax: 1.55,            // 脸离得最近时光圈放大到基准的多少
-  sensX: 0.060,             // 鼻尖横向偏移多少算走到最边
-  sensY: 0.032,             // 鼻尖纵向偏移多少算走到最上 / 最下（抬头低头幅度本来就比转头小）
-  faceSmooth: 0.18,         // 光圈跟随的平滑系数
-  zoomSmooth: 0.10,         // 光圈大小变化的平滑系数
-  faceDetectEvery: 70,      // 面部检测间隔（毫秒，约 14fps）：
+  sensX: 0.045,             // 鼻尖横向偏移多少算走到最边（越小越灵敏）
+  sensY: 0.026,             // 鼻尖纵向偏移多少算走到最上 / 最下（抬头低头幅度本来就比转头小）
+  faceSmooth: 0.30,         // 光圈跟随的平滑系数（越大越跟手，太小会有"拖着走"的黏滞感）
+  zoomSmooth: 0.14,         // 光圈大小变化的平滑系数
+  faceDetectEvery: 48,      // 面部检测间隔（毫秒，约 20fps）：
                             // 原来 130ms（7fps）时，靠近摄像头后鼻尖位移被放大，
                             // 每 130ms 才更新一次 → 小光圈一顿一顿的，所以提上来
+  noseLead: 0.05,           // 速度外推（秒）：检测本身有几十毫秒延迟，用鼻尖这一下的
+                            // 位移速度往前补一点，光圈才像"贴着头走"而不是落后半步
   bombLitFactor: 0.78,      // 炸弹只有进到光圈中心区才算"照到"
-  bombGrace: 700,           // 照到炸弹后，给多久把手松开（毫秒）
-  targetLitFactor: 1.05,    // 目标进到光圈这个范围就算"照到"（略大于光圈，多给一点反应时间）
-  litGrace: 700,            // 离开光圈的宽限时间（毫秒）：判断用"照到过"而不是"此刻正好在光里"
+  bombGrace: 800,           // 照到炸弹后，给多久把手松开（毫秒）
+  targetLitFactor: 1.10,    // 目标进到光圈这个范围就算"照到"（略大于光圈，多给一点反应时间）
+  litGrace: 800,            // 离开光圈的宽限时间（毫秒）：判断用"照到过"而不是"此刻正好在光里"
   scoreBase: 10,            // 每接住一个的基础分
   scoreComboCap: 12,        // 连击加成的上限档数（每档 +2）
 };
 
 // ——— 难度阶段 / 星级 / 段位 ———
-// 难度按"接住几个"推进，而不是按时间：玩得越好、阶段越高，节奏才越紧。
-// 按时间推进的话，哪怕站着不动，难度也会自己往上涨，玩家会觉得"莫名其妙变难"。
+// 难度按"接住几个"推进：分数会被连击加成放大，用分数推难度容易一下子跳档；
+// 按接住的个数走，节奏跟你实际处理掉的目标量一致。
+// 后五档会"成串错开"下落（burst: 2）：一个刚出来，另一个更高的随后跟上。
 const G3_PHASES = [
-  { at: 0,  speedMul: 1.00, bombChance: 0.14, lightMul: 1.00, spawnEvery: 2000, maxItems: 3, tip: "" },
-  { at: 4,  speedMul: 1.15, bombChance: 0.20, lightMul: 1.00, spawnEvery: 1700, maxItems: 3, tip: "节奏加快 · 炸弹变多" },
-  { at: 9,  speedMul: 1.30, bombChance: 0.25, lightMul: 0.90, spawnEvery: 1350, maxItems: 4, tip: "光圈收紧 · 同时四个" },
-  { at: 15, speedMul: 1.50, bombChance: 0.28, lightMul: 0.90, spawnEvery: 1050, maxItems: 4, tip: "节奏拉满" },
+  { at: 0,   speedMul: 1.00, bombChance: 0.12, lightMul: 1.00, spawnEvery: 2000, maxItems: 3, burst: 1, tip: "" },
+  { at: 8,   speedMul: 1.07, bombChance: 0.15, lightMul: 1.00, spawnEvery: 1860, maxItems: 3, burst: 1, tip: "节奏加快" },
+  { at: 18,  speedMul: 1.20, bombChance: 0.19, lightMul: 0.98, spawnEvery: 1620, maxItems: 4, burst: 2, tip: "成串错开落下" },
+  { at: 32,  speedMul: 1.35, bombChance: 0.22, lightMul: 0.95, spawnEvery: 1380, maxItems: 5, burst: 2, tip: "光圈收紧" },
+  { at: 50,  speedMul: 1.52, bombChance: 0.25, lightMul: 0.92, spawnEvery: 1150, maxItems: 6, burst: 2, tip: "落得更快" },
+  { at: 72,  speedMul: 1.70, bombChance: 0.27, lightMul: 0.90, spawnEvery: 950,  maxItems: 7, burst: 2, tip: "越来越密" },
+  { at: 100, speedMul: 1.90, bombChance: 0.30, lightMul: 0.88, spawnEvery: 800,  maxItems: 8, burst: 2, tip: "极限" },
 ];
 const G3_STARS = [12, 26, 45];       // 三颗星分别需要接住多少个
 const G3_CROWN_CAUGHT = 45;          // 皇冠：接住 45 个
 const G3_CROWN_COMBO = 15;           // 且最高连击 ≥ 15
-// 段位：三颗星满了就是白银，三星不满是青铜；再往上按接住数量和连击
+// 段位按分数走，跟玩家眼睛看到的那个数字是同一套，一眼就知道还差多少分。
+// 原来"接住 90 个就是王者"，一局能刷到九千分，段位早就没意义了；
+// 现在七档一路铺到 9000 分才算最强王者。
 const G3_RANK_LIST = [
-  { name: "青铜", color: [200, 150, 95] },
-  { name: "白银", color: [208, 218, 230] },
-  { name: "钻石", color: [127, 212, 255] },
-  { name: "皇冠", color: [255, 209, 102] },
-  { name: "王者", color: [255, 122, 217] },
+  { name: "青铜",     at: 0,     color: [200, 150, 95] },
+  { name: "白银",     at: 600,   color: [208, 218, 230] },
+  { name: "黄金",     at: 1600,  color: [242, 196, 96] },
+  { name: "铂金",     at: 3000,  color: [140, 220, 205] },
+  { name: "钻石",     at: 4600,  color: [127, 212, 255] },
+  { name: "王者",     at: 6500,  color: [255, 122, 217] },
+  { name: "最强王者", at: 9000,  color: [255, 96, 96] },
 ];
 function g3RankIndex() {
-  if (g3StarCount() < 3) return 0;                       // 三星不满 → 青铜
-  if (g3Caught >= 90 && g3MaxCombo >= 30) return 4;      // 王者
-  if (g3Caught >= 75 && g3MaxCombo >= 20) return 3;      // 皇冠
-  if (g3Caught >= 60) return 2;                          // 钻石
-  return 1;                                              // 三星满 → 白银
+  let r = 0;
+  for (let i = 0; i < G3_RANK_LIST.length; i++) if (g3Score >= G3_RANK_LIST[i].at) r = i;
+  return r;
 }
 function g3RankName() {
   return G3_RANK_LIST[g3RankIndex()].name;
 }
-// 距下一段还差多少（mid-air 的 "White Belt — 50 pts to Yellow" 那种写法：
-// 只报名字玩家不知道该往哪练，报出差多少才有目标感）
+// 距下一段还差多少分（mid-air 的 "White Belt — 50 pts to Yellow" 那种写法：
+// 只报名字玩家不知道该往哪练，报出还差多少才有目标感）
 function g3NextRankHint() {
   const i = g3RankIndex();
-  if (i >= 4) return "已经是最高段位";
-  if (i === 0) {
-    const need = G3_STARS[2] - g3Caught;      // 三星满 = 白银
-    return need > 0 ? "距白银还差 " + need + " 个" : "距白银还差连击";
-  }
-  if (i === 1) {
-    const need = 60 - g3Caught;               // 钻石
-    return need > 0 ? "距钻石还差 " + need + " 个" : "";
-  }
-  if (i === 2) {
-    const need = 75 - g3Caught;               // 皇冠（还要连击 x20）
-    if (need > 0) return "距皇冠还差 " + need + " 个";
-    return g3MaxCombo >= 20 ? "" : "距皇冠还差连击 x20";
-  }
-  const need = 90 - g3Caught;                 // 王者（还要连击 x30）
-  if (need > 0) return "距王者还差 " + need + " 个";
-  return g3MaxCombo >= 30 ? "" : "距王者还差连击 x30";
+  if (i >= G3_RANK_LIST.length - 1) return "已经是最高段位";
+  const next = G3_RANK_LIST[i + 1];
+  const need = next.at - g3Score;
+  return "距" + next.name + "还差 " + need + " 分";
 }
 function g3RankColor() {
   const c = G3_RANK_LIST[g3RankIndex()].color;
@@ -2103,7 +2109,7 @@ function g3HasCrown() {
   return g3Caught >= G3_CROWN_CAUGHT && g3MaxCombo >= G3_CROWN_COMBO;
 }
 
-// 接住数量跨过某个阶段线时，升一档（只会升，不会降）
+// 接住数量跨过某条阶段线时，升一档（只会升，不会降）
 function g3CheckPhase(now) {
   let p = 0;
   for (let i = 0; i < G3_PHASES.length; i++) if (g3Caught >= G3_PHASES[i].at) p = i;
@@ -2126,6 +2132,11 @@ let lastFaceDetectT = 0;
 let faceDebug = false;      // F 键：小尺寸镜像摄像头预览 + 鼻尖标记
 let g3NoseX = null;         // 鼻尖归一化横坐标（0..1）
 let g3NoseY = null;         // 鼻尖归一化纵坐标（0..1）
+let g3NoseVX = 0;           // 鼻尖横向速度（每秒变化量，平滑过）
+let g3NoseVY = 0;           // 鼻尖纵向速度
+let g3NosePrevT = 0;        // 上一次人脸检测的时刻（算速度用）
+let g3NosePrevX = 0;
+let g3NosePrevY = 0;
 let g3FaceW = 0.2;          // 左右脸轮廓之间的距离（归一化）= 脸宽，判断远近
 let g3FaceSeen = false;
 
@@ -2186,6 +2197,19 @@ function updateFace() {
     lastFaceVideoTime = video.elt.currentTime;
     if (res.faceLandmarks && res.faceLandmarks.length > 0) {
       const lm = res.faceLandmarks[0];
+      // 顺手记一下鼻尖这一下的移动速度：检测有几十毫秒延迟，
+      // 靠它把光圈往前补一点点，转头才不会觉得"光圈慢半拍"
+      const tNow = performance.now();
+      if (g3NosePrevT > 0) {
+        const dtv = (tNow - g3NosePrevT) / 1000;
+        if (dtv > 0.008 && dtv < 0.3) {
+          g3NoseVX = lerp(g3NoseVX, (lm[1].x - g3NosePrevX) / dtv, 0.45);
+          g3NoseVY = lerp(g3NoseVY, (lm[1].y - g3NosePrevY) / dtv, 0.45);
+        }
+      }
+      g3NosePrevT = tNow;
+      g3NosePrevX = lm[1].x;
+      g3NosePrevY = lm[1].y;
       g3NoseX = lm[1].x;                                  // 鼻尖
       g3NoseY = lm[1].y;
       g3FaceW = abs(lm[454].x - lm[234].x);               // 左右脸轮廓 → 脸宽
@@ -2193,6 +2217,9 @@ function updateFace() {
       faceError = "";
     } else {
       g3FaceSeen = false;
+      g3NoseVX = 0;
+      g3NoseVY = 0;
+      g3NosePrevT = 0;
     }
   } catch (e) {
     lastFaceVideoTime = video.elt.currentTime;
@@ -2347,6 +2374,10 @@ function updateG3() {
     g3NextSpawnT = now + ph.spawnEvery;
     if (g3Items.length < ph.maxItems) {
       g3SpawnItem(random() < ph.bombChance ? "bomb" : random(GESTURES));
+      // 后期成串错开：再补一个更高的，横向和高度都跟前一个错开，看起来是一串而不是齐射
+      if (ph.burst > 1 && g3Items.length < ph.maxItems && random() < 0.55) {
+        g3SpawnItem(random() < ph.bombChance ? "bomb" : random(GESTURES), -190);
+      }
     }
   }
 
@@ -2394,9 +2425,13 @@ function updateG3Light() {
     // 按脸宽把偏移折回"相对脸的大小"，远近手感才一致；
     // 不折算的话一凑近，光圈几下就冲到边上卡住，看起来像动不了。
     const faceScale = constrain(g3Calib.faceW / max(g3FaceW, 0.05), 0.62, 1.25);
+    // 检测本身有几十毫秒延迟，按鼻尖这一下的速度往前补一点：
+    // 补的量限幅，转头猛地一抖也不至于让光圈冲出画面
+    const px = g3NoseX + constrain(g3NoseVX * G3_CFG.noseLead, -0.030, 0.030);
+    const py = g3NoseY + constrain(g3NoseVY * G3_CFG.noseLead, -0.020, 0.020);
     // 摄像头是"面对面"，你往左转头鼻尖在画面里往右 → 取负号，光才跟着你的方向走
-    const tx = constrain(-(g3NoseX - g3Calib.noseX) * faceScale / G3_CFG.sensX, -1, 1);
-    const ty = constrain((g3NoseY - g3Calib.noseY) * faceScale / G3_CFG.sensY, -1, 1);
+    const tx = constrain(-(px - g3Calib.noseX) * faceScale / G3_CFG.sensX, -1, 1);
+    const ty = constrain((py - g3Calib.noseY) * faceScale / G3_CFG.sensY, -1, 1);
     const tz = constrain(g3Calib.faceW / max(g3FaceW, 0.02), G3_CFG.zoomMin, G3_CFG.zoomMax);
     g3Ctrl.x = lerp(g3Ctrl.x, tx, kPos);
     g3Ctrl.y = lerp(g3Ctrl.y, ty, kPos);
@@ -2407,7 +2442,7 @@ function updateG3Light() {
   // 键盘随时都能微调（叠加在头控之上）：
   // 摄像头/人脸识别一有闪失，玩家也不至于"完全动不了" ←→↑↓ 或 WASD
   {
-    const sp = 1.1 * (deltaTime / 1000);
+    const sp = 1.7 * (deltaTime / 1000);
     if (keyIsDown(LEFT_ARROW) || keyIsDown(65)) g3Ctrl.x -= sp;
     if (keyIsDown(RIGHT_ARROW) || keyIsDown(68)) g3Ctrl.x += sp;
     if (keyIsDown(UP_ARROW) || keyIsDown(87)) g3Ctrl.y -= sp;
@@ -2415,7 +2450,7 @@ function updateG3Light() {
     g3Ctrl.x = constrain(g3Ctrl.x, -1, 1);
     g3Ctrl.y = constrain(g3Ctrl.y, -1, 1);
   }
-  g3Light.x = width / 2 + g3Ctrl.x * width * 0.40;
+  g3Light.x = width / 2 + g3Ctrl.x * width * 0.46;
   // 纵向要走满：原来基准 0.44、幅度只有 0.22，光圈最高只到 0.66 屏高，
   // 而命线在底部 0.94 屏高，快落地的手势根本照不到 —— 这就是"想往下很困难"
   g3Light.y = height * 0.50 + g3Ctrl.y * height * 0.34;
@@ -2424,14 +2459,17 @@ function updateG3Light() {
   g3Light.y = constrain(g3Light.y, g3Light.r * 0.35, height - g3Light.r * 0.35);
 }
 
-function g3SpawnItem(type) {
-  const speed = height * G3_CFG.fallRatio * g3PhaseInfo().speedMul;
+function g3SpawnItem(type, yStart) {
+  const ph = g3PhaseInfo();
+  // 每个目标的速度略有差异（±6%）：后面的会慢慢追上前面那个，"错开"才不会排成一列
+  const speed = height * G3_CFG.fallRatio * ph.speedMul * random(0.94, 1.06);
+  const y0 = yStart === undefined ? -50 : yStart;
   // 避开顶部已有的目标：两个影子叠在一起会看不清到底有几个
   let x = random(90, width - 90);
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < 12; k++) {
     let clash = false;
     for (const it of g3Items) {
-      if (!it.dead && it.y < 220 && abs(it.x - x) < 78) clash = true;
+      if (!it.dead && it.y < 260 && abs(it.x - x) < 84) clash = true;
     }
     if (!clash) break;
     x = random(90, width - 90);
@@ -2439,7 +2477,7 @@ function g3SpawnItem(type) {
   g3Items.push({
     type,
     x,
-    y: -50,
+    y: y0,
     vy: speed,
     dead: false,
     wob: random(TWO_PI),
@@ -2852,7 +2890,7 @@ function drawGame3() {
     text("会一个接一个地来 · 漏掉目标扣 1 条命 · 照到炸弹要马上松手", width / 2, height / 2 + 74);
     fill(255, 205, 90);
     textSize(13);
-    text("三颗星 12/26/45 · 三星满＝白银 · 钻石60 · 皇冠75 · 王者90", width / 2, height / 2 + 98);
+    text("段位：白银 600 · 黄金 1600 · 铂金 3000 · 钻石 4600 · 王者 6500 · 最强王者 9000", width / 2, height / 2 + 98);
 
     let fMsg, fCol;
     if (!faceOk) {
@@ -2921,7 +2959,7 @@ function drawGameOver3() {
   textSize(17);
   text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 28);
 
-  // 段位：这一局的成绩直接换算（三星满＝白银，往上按接住数量和连击）
+  // 段位：这一局的分数直接换算成段位（七档，9000 分才是最强王者）
   fill(g3RankColor());
   textSize(21);
   text("本局段位 · " + g3RankName(), width / 2, height / 2 + 2);
@@ -2935,11 +2973,7 @@ function drawGameOver3() {
     text("★ 新纪录！", width / 2, height / 2 + 54);
   }
 
-  fill(130, 155, 185);
-  textSize(12);
-  text("三颗星 12 / 26 / 45 个 · 三星满＝白银 · 60 钻石 · 75 皇冠 · 90 王者", width / 2, height / 2 + 80);
-
-  drawEndButtons("再来一局", height / 2 + 122);
+  drawEndButtons("再来一局", height / 2 + 108);
   pop();
 }
 

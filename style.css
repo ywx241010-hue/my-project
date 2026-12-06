@@ -2158,3 +2158,57 @@ body.glow-on #glow {
 .game-btn.mode-card:hover .card-icon-vs {
   transform: none;
 }
+
+/* ===== 按钮做成参考图那种胶囊：实心带光的主按钮 + 描边按钮 ===== */
+#intro .game-btn.mode-card .card-go {
+  width: auto;
+  align-self: center;
+  margin: auto 0 2px;
+  padding: 9px 26px;
+  border: 1px solid rgba(79, 232, 245, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: #4fe8f5;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  box-shadow: 0 0 16px rgba(79, 232, 245, 0.10);
+  transition: transform 0.12s ease-out, background 0.22s, border-color 0.22s, color 0.22s, box-shadow 0.22s;
+}
+
+/* 三张卡完全一致：默认都是描边胶囊，不再给第一张特殊实心 */
+
+#intro .game-btn.mode-card:hover .card-go {
+  background: #4fe8f5;
+  border: 1px solid #4fe8f5;
+  color: #0a0a0a;
+  box-shadow: 0 0 22px 1px rgba(79, 232, 245, 0.45);
+}
+
+/* 底部隐私条的"知道了"也改成描边胶囊，和卡片按钮同一套语言 */
+#privacyBar .privacy-ok {
+  border-radius: 999px;
+  padding: 7px 18px;
+  letter-spacing: 0.06em;
+}
+
+/* 三张卡的按钮都贴到底部，同一水平线 */
+#intro .game-btn.mode-card .card-meta {
+  margin-bottom: 14px;
+}
+
+/* 鼠标进到卡片上时把跟随光关掉：光会盖住按钮，改成按钮自己发微光 */
+body.no-glow #glow {
+  opacity: 0;
+}
+
+/* ============================================================
+   游戏内 HUD（2026-12-06）
+   参考 mid-air.games：信息全部缩成小块贴边，把画面主体留出来。
+   左下角的「重玩 / 返回」圆钮是画在 canvas 里的，这条 DOM 状态条会压住它，
+   所以封面时留着提示摄像头，进了游戏就让位。
+   ============================================================ */
+body.in-game #status {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}

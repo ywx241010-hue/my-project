@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="石头剪刀布 · 手势对决：用摄像头手势识别玩石头剪刀布，p5.js + MediaPipe。">
   <title>石头剪刀布 · 手势对决</title>
-  <link rel="stylesheet" href="style.css?v=20261208X">
+  <link rel="stylesheet" href="style.css?v=20261210A">
 
   <!-- p5.js：先用国内镜像 npmmirror，打不开就自动换成 jsDelivr -->
   <script src="https://registry.npmmirror.com/p5/1.11.10/files/lib/p5.min.js"></script>
   <script>window.p5 || document.write('<script src="https://cdn.jsdelivr.net/npm/p5@1.11.10/lib/p5.min.js"><\/script>')</script>
-  <script src="sketch.js?v=20261208B4"></script>
+  <script src="sketch.js?v=20261208E3"></script>
 </head>
 <body>
   <!-- 封面：顶栏（玩法/设置）· 中间标题与三个玩法卡 · 底部隐私条 -->
@@ -186,7 +186,9 @@
       document.addEventListener("mousemove", function (e) {
         handEl.style.transform =
           "translate(" + (e.clientX - 13) + "px, " + (e.clientY - 4) + "px)";
-        document.body.classList.add("hand-on");
+        // 只在封面显示手形光标，进了游戏就收起来，免得挡视线
+        if (introEl.offsetWidth > 0) document.body.classList.add("hand-on");
+        else document.body.classList.remove("hand-on");
       });
       document.addEventListener("mouseleave", function () {
         document.body.classList.remove("hand-on");
@@ -200,6 +202,45 @@
         if (hit) handEl.classList.add("hot");
         else handEl.classList.remove("hot");
       });
+
+      // 封面一隐藏（进游戏）就换回系统箭头，鼠标照样看得见但不再跟着手
+      var coverWatch = new MutationObserver(function () {
+        var onCover = introEl.offsetWidth > 0;
+        document.body.classList.toggle("cursor-none", onCover);
+        if (!onCover) document.body.classList.remove("hand-on");
+      });
+      coverWatch.observe(introEl, { attributes: true, attributeFilter: ["style", "class"] });
+    }
+
+    // 鼠标进到卡片上，先把跟随光收掉（那层橙光会盖在按钮上）
+    var cards = document.querySelectorAll(".game-btn.mode-card");
+    for (var ci = 0; ci < cards.length; ci++) {
+      (function (card) {
+        card.addEventListener("mouseenter", function () {
+          document.body.classList.add("no-glow");
+        });
+        card.addEventListener("mouseleave", function () {
+          document.body.classList.remove("no-glow");
+        });
+      })(cards[ci]);
+    }
+
+    // 按钮磁性：鼠标在按钮范围内往哪偏，按钮就往哪偏一点
+    var gos = document.querySelectorAll(".card-go");
+    for (var gi = 0; gi < gos.length; gi++) {
+      (function (el) {
+        el.addEventListener("mousemove", function (e) {
+          // 用 offsetX/offsetY：它跟着元素自己的坐标走，按钮自己移动也不会抖
+          var dx = e.offsetX / el.offsetWidth - 0.5;
+          var dy = e.offsetY / el.offsetHeight - 0.5;
+          el.style.transform =
+            "translate(" + (dx * 10).toFixed(1) + "px, " + (dy * 6).toFixed(1) + "px) " +
+            "rotate(" + (dx * 2.2).toFixed(2) + "deg)";
+        });
+        el.addEventListener("mouseleave", function () {
+          el.style.transform = "";
+        });
+      })(gos[gi]);
     }
   </script>
 </body>

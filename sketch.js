@@ -37,6 +37,7 @@ const GESTURE_MAP = {
   Closed_Fist: "rock",   // 握拳 → 石头
   Victory: "scissors",   // V 手势 → 剪刀
   Open_Palm: "paper",    // 张开手掌 → 布
+  Thumb_Up: "thumb",     // 竖大拇指 → 只在游戏一最后一关当彩蛋，别的游戏里按"未识别"处理
 };
 
 // 常用的手部关键点编号（每只手一共 21 个点）。
@@ -152,14 +153,21 @@ const HAND_CONNECTIONS = [
 function drawSkeleton() {
   push();
   for (const hand of hands) {
-    stroke(255, 255, 0, 200);
-    strokeWeight(2);
+    // 骨节连线：青色细线，和整站的霓虹青统一
+    stroke(79, 232, 245, 220);
+    strokeWeight(2.4);
     for (const [a, b] of HAND_CONNECTIONS) {
       if (isVisible(hand[a]) && isVisible(hand[b])) line(hand[a].x, hand[a].y, hand[b].x, hand[b].y);
     }
+    // 关节点：白点 + 一圈淡青光晕，点上要"发亮"才有电子感
     noStroke();
-    fill(255, 80, 80);
-    for (const i of Object.values(HAND)) if (isVisible(hand[i])) circle(hand[i].x, hand[i].y, 8);
+    for (const i of Object.values(HAND)) {
+      if (!isVisible(hand[i])) continue;
+      fill(79, 232, 245, 55);
+      circle(hand[i].x, hand[i].y, 17);
+      fill(242, 252, 255, 245);
+      circle(hand[i].x, hand[i].y, 6);
+    }
   }
   pop();
 }
@@ -170,6 +178,41 @@ function drawCamera() {
   scale(-1, 1);
   tint(255, 90);
   image(video, 0, 0, width, height);
+  pop();
+}
+
+// 全屏、不压暗的摄像头画面（游戏一用）：骨架线要落在真实的手上才看得懂
+function drawCameraFull() {
+  if (!video || !video.elt || video.elt.readyState < 2) return;
+  push();
+  translate(width, 0);
+  scale(-1, 1);
+  image(video, 0, 0, width, height);
+  pop();
+}
+
+// 双人 PK 的骨架：落在左半边的手用左边玩家的青，右半边的手用右边玩家的橙。
+// 一个人举两只手单独测的时候，一眼就能看出"这只手现在算谁"。
+function drawSkeletonSided() {
+  const midX = width / 2;
+  push();
+  for (const hand of hands) {
+    if (!hand || hand.length < 21) continue;
+    const c = hand[9].x < midX ? G2P_C_L : G2P_C_R;   // 用中指根分边，比手腕稳
+    stroke(c[0], c[1], c[2], 225);
+    strokeWeight(2.4);
+    for (const [a, b] of HAND_CONNECTIONS) {
+      if (isVisible(hand[a]) && isVisible(hand[b])) line(hand[a].x, hand[a].y, hand[b].x, hand[b].y);
+    }
+    noStroke();
+    for (const i of Object.values(HAND)) {
+      if (!isVisible(hand[i])) continue;
+      fill(c[0], c[1], c[2], 58);
+      circle(hand[i].x, hand[i].y, 17);
+      fill(242, 252, 255, 245);
+      circle(hand[i].x, hand[i].y, 6);
+    }
+  }
   pop();
 }
 
@@ -188,9 +231,9 @@ function setStatus(msg) {
 
 // ============ 公共基础 1：手势定义 ============
 const GESTURES = ["rock", "scissors", "paper"];
-const GESTURE_NAMES = { rock: "石头", scissors: "剪刀", paper: "布" };
-const GESTURE_EMOJI = { rock: "✊", scissors: "✌️", paper: "🖐" };
-const GESTURE_KEYS = { "1": "rock", "2": "scissors", "3": "paper" };
+const GESTURE_NAMES = { rock: "石头", scissors: "剪刀", paper: "布", thumb: "棒！" };
+const GESTURE_EMOJI = { rock: "✊", scissors: "✌️", paper: "🖐", thumb: "👍" };
+const GESTURE_KEYS = { "1": "rock", "2": "scissors", "3": "paper", "4": "thumb" };
 
 // 手势分类由 PART A 的 Gesture Recognizer 模型直接提供（handGestures 列表）：
 // 握拳 → 石头，V 手势 → 剪刀，张开手掌 → 布，其余 → 未识别。
@@ -338,6 +381,138 @@ function drawGestureRing(x, y, r, g, side, col) {
 
 // 画布内"重新挑战"按钮（游戏结束页可点击；也可按 R）
 let btnRetry = { x: 0, y: 0, w: 240, h: 58 };
+
+// ============ 游戏内 HUD 的两个小零件（2026-12-06） ============
+// 参考 mid-air.games 的做法：信息都缩成小块贴边，画面主体留出来。
+// 一、左下角圆形小按钮：只放一个图标，鼠标贴近了才浮出一行小字说明。
+const HUD_BTN_R = 20;
+// i = 0 重玩 / 1 返回封面。两个钮并排贴左下角
+function hudBtnPos(i) {
+  return { x: 38 + i * 54, y: height - 42, r: HUD_BTN_R };
+}
+function drawHudRoundBtn(i, glyph, tip) {
+  const b = hudBtnPos(i);
+  const hover = dist(mouseX, mouseY, b.x, b.y) < b.r + 5;
+  push();
+  noStroke();
+  fill(10, 9, 8, hover ? 224 : 168);
+  circle(b.x, b.y, b.r * 2);
+  noFill();
+  stroke(hover ? color(79, 232, 245, 220) : color(140, 128, 110, 120));
+  strokeWeight(1.2);
+  circle(b.x, b.y, b.r * 2);
+  noStroke();
+  fill(hover ? color(79, 232, 245) : color(196, 186, 172));
+  textAlign(CENTER, CENTER);
+  textSize(15);
+  text(glyph, b.x, b.y);
+  if (hover) {
+    textAlign(LEFT, CENTER);
+    textSize(11);
+    fill(79, 232, 245, 220);
+    text(tip, b.x + b.r + 9, b.y);
+  }
+  pop();
+}
+
+// 二、顶部正中一句话指令：深色胶囊 + 左边一个彩色小圆点 + 白字。
+// 颜色跟指令状态走（青＝正常提示，红＝危险），不传颜色就默认青色。
+function drawHudHintBar(txt, tr, tg, tb) {
+  if (!txt) return;
+  push();
+  textAlign(CENTER, CENTER);
+  textSize(13);
+  const w = max(textWidth(txt) + 52, 152);
+  const h = 30, cy = 27;
+  const left = width / 2 - w / 2;
+  noStroke();
+  fill(10, 9, 8, 214);
+  rect(left, cy - h / 2, w, h, h / 2);
+  fill(tr === undefined ? 79 : tr, tg === undefined ? 232 : tg, tb === undefined ? 245 : tb);
+  circle(left + 17, cy, 6);
+  fill(238, 236, 232);
+  text(txt, width / 2 + 9, cy + 1);
+  pop();
+}
+
+// 三、重开当前这一局（R 键、结算页按钮、左下角圆钮三处共用一份逻辑）
+function retryCurrentGame() {
+  if (currentGame === 1) {
+    if (g1State === "win") beginGame1();
+    else startG1Level();
+  } else if (currentGame === 2) {
+    beginGame2();
+  } else if (currentGame === 3) {
+    beginGame3();
+  }
+}
+
+// 四、左下角那条 DOM 状态条（#status）会压住画布里的圆钮，
+// 所以只在封面露出来：进游戏 / 准备页时给 body 挂一个 in-game，CSS 里把它淡掉。
+let lastInGame = null;
+function syncInGameClass() {
+  const now = gameState !== "menu";
+  if (now === lastInGame) return;   // 状态没变就不碰 DOM
+  lastInGame = now;
+  // 用原生 classList：p5 的 toggleClass 只认一个参数，第二个布尔参数会被忽略
+  if (now) document.body.classList.add("in-game");
+  else document.body.classList.remove("in-game");
+}
+
+// ============ 结算页的"再来一次 / 回封面"（2026-12-06） ============
+// 参考 mid-air 的结算页：主按钮实心、次按钮描边，大小和颜色直接把主次说清楚。
+// 快捷键不再单独占一行，缩成按钮右下角一个字母。
+let btnHome = { x: 0, y: 0, w: 0, h: 0 };
+function insideBtn(b) {
+  return b.w > 0 && mouseX > b.x - b.w / 2 && mouseX < b.x + b.w / 2
+    && mouseY > b.y - b.h / 2 && mouseY < b.y + b.h / 2;
+}
+function drawEndButtons(label, cy) {
+  const h = 54, wMain = 210, wHome = 150, gap = 16;
+  const total = wMain + wHome + gap;
+  const xMain = width / 2 - total / 2 + wMain / 2;
+  const xHome = width / 2 + total / 2 - wHome / 2;
+  btnRetry = { x: xMain, y: cy, w: wMain, h: h };
+  btnHome = { x: xHome, y: cy, w: wHome, h: h };
+  const hovMain = insideBtn(btnRetry);
+  const hovHome = insideBtn(btnHome);
+
+  push();
+  textAlign(CENTER, CENTER);
+
+  // 主按钮：实心青胶囊，hover 时外面浮一圈淡光（不是把光盖在上面）
+  noStroke();
+  if (hovMain) {
+    fill(79, 232, 245, 55);
+    rect(xMain - wMain / 2 - 5, cy - h / 2 - 5, wMain + 10, h + 10, h / 2 + 5);
+  }
+  fill(hovMain ? color(122, 245, 255) : color(79, 232, 245));
+  rect(xMain - wMain / 2, cy - h / 2, wMain, h, h / 2);
+  fill(10, 12, 12);
+  textSize(19);
+  text(label, xMain, cy - 1);
+  textSize(10);
+  text("R", xMain + wMain / 2 - 18, cy + h / 2 - 14);
+
+  // 次按钮：描边胶囊，hover 时描边变青并填一层很淡的青
+  if (hovHome) {
+    noStroke();
+    fill(79, 232, 245, 24);
+    rect(xHome - wHome / 2, cy - h / 2, wHome, h, h / 2);
+  }
+  noFill();
+  stroke(hovHome ? color(79, 232, 245, 220) : color(120, 112, 100, 170));
+  strokeWeight(1.2);
+  rect(xHome - wHome / 2, cy - h / 2, wHome, h, h / 2);
+  noStroke();
+  fill(hovHome ? color(79, 232, 245) : color(200, 190, 175));
+  textSize(16);
+  text("回封面", xHome, cy - 1);
+  fill(hovHome ? color(79, 232, 245, 200) : color(150, 142, 128));
+  textSize(10);
+  text("M", xHome + wHome / 2 - 16, cy + h / 2 - 13);
+  pop();
+}
 
 // ============ 公共基础 1.8：屏幕边缘氛围光（任务反馈） ============
 // 绿色：做对了 · 橙色：未识别到（没检测到手 / 手势不标准）· 红色：识别到了但做错
@@ -551,10 +726,12 @@ function startExperience(gameNo) {
 
 // 退回封面（封面就是选游戏的地方，摄像头不关，再点能立刻进）
 function showMenu() {
+  const wasG1 = currentGame === 1;
   gameState = "menu";
   currentGame = 0;
   // 游戏二自动打开的摄像头画面，回封面时收回去（玩家自己按 V 开的不会被关）
   if (g2AutoCamera) { showCamera = false; g2AutoCamera = false; }
+  if (wasG1) showCamera = false;      // 游戏一自动开的全屏摄像头，回封面收回
   refreshBestDom();
   select("#intro").style("display", "flex");
 }
@@ -695,6 +872,9 @@ let g2pTargetR = "scissors";         // 右边这一轮的目标（第 2 段和�
 let g2pRoundStartT = 0;              // 本轮开始时间（本轮内发生的手势动作才算数）
 let g2pRoundLen = 3;                 // 本轮时限（秒）
 let g2pRoundIdx = 0;                 // 第几轮
+// 双人 PK 的一副配色：左边青、右边橙（跟整站同一套色）
+const G2P_C_L = [79, 232, 245];
+const G2P_C_R = [240, 178, 95];
 let g2pScoreL = 0, g2pScoreR = 0;    // 左右比分
 let g2pResL = "idle";                // 本轮该边结果：idle 还没答 / ok 对 / bad 错
 let g2pResR = "idle";
@@ -728,6 +908,8 @@ function startGame2() {
 function beginGame2() {
   gameState = "playing";
   lastNewRecord = 0;         // 新一局开始，清掉上一局的新纪录标记
+  showCamera = true;         // 双人 PK 得看得见自己站在哪半边
+  showSkeleton = true;       // 骨架按左右分色：青 = 左边玩家，橙 = 右边玩家
   g2pScoreL = 0;
   g2pScoreR = 0;
   g2pRoundIdx = 0;
@@ -796,7 +978,7 @@ function g2pReadSides() {
   const cand = [];
   for (let i = 0; i < hands.length; i++) {
     const g = handGestures[i] || "none";
-    if (g === "none") continue;
+    if (g === "none" || g === "thumb") continue;   // 👍 是游戏一的彩蛋，别在双人 PK 里算成出拳
     const s = handScores[i] || 0;
     if (s < 0.6) continue;
     const x = g2pHandX(i);
@@ -834,11 +1016,14 @@ function g2pDecide(side, g, now) {
     g2pFlashR = now; g2pFlashOkR = ok;
     if (ok) { g2pScoreR++; sfxGood(); } else sfxBad();
   }
+  // 第 1 段是抢答：谁先做对，这一轮就归他，立刻换下一题（慢的那边没机会再追）
+  if (ok && g2pPhase === 1) startG2PRound();
 }
 
 // 键盘出拳（没摄像头也能两个人玩）：按一次就算这一轮出了一次拳
 function g2pPress(side, g) {
   if (gameState !== "playing" || currentGame !== 2) return;
+  if (g === "thumb") return;          // 👍 只在游戏一最后一关有效
   // 手快按在"换轮口"上时别白按：剩余不到 0.14 秒就直接进下一轮，把这一拳算进新轮
   if (millis() - g2pRoundStartT > g2pRoundLen * 1000 - 140) startG2PRound();
   if (side === "L") { g2pActL = { g: g, t: millis(), s: 1 }; g2pNowL = g; g2pCertL = g; }
@@ -1033,7 +1218,7 @@ function updateGame2() {
   // 换下一题：两边都答完 / 本轮时间到 / 一边答完另一边 0.9 秒还没动静（别干等）
   const roundOver = now - g2pRoundStartT > g2pRoundLen * 1000;
   const bothDone = g2pResL !== "idle" && g2pResR !== "idle";
-  const oneDoneStale = (g2pResL !== "idle" || g2pResR !== "idle") && g2pResT > 0 && now - g2pResT > 900;
+  const oneDoneStale = (g2pResL !== "idle" || g2pResR !== "idle") && g2pResT > 0 && now - g2pResT > 600;
   if (roundOver || bothDone || oneDoneStale) {
     startG2PRound();
   }
@@ -1045,82 +1230,65 @@ function drawGame2() {
   const midX = width / 2;
   const leftTime = max(0, (g2pEndT - now) / 1000);
 
-  // 压暗摄像头画面：不然人脸占了半屏，比分和提示根本看不清
-  noStroke();
-  fill(32, 26, 19, 104);
-  rect(0, 0, width, height);
-
-  // 左右两半各自的阵营底色（很淡，用来分清谁站哪边）
-  fill(63, 168, 232, 16);
-  rect(0, 0, midX, height);
-  fill(255, 170, 90, 13);
-  rect(midX, 0, midX, height);
-
-  // 中线
-  stroke(150, 180, 220, 180);
+  // 中线：灰色虚线，把画面一分为二（不压暗画面，两边各自脸色靠自己那半边读）
+  stroke(190, 198, 208, 95);
   strokeWeight(2);
-  line(midX, 236, midX, height - 26);
+  for (let y = 0; y < height; y += 20) line(midX, y, midX, y + 10);
   noStroke();
 
-  // 顶部：左比分 · 剩余时间 · 右比分
+  // 左右上角：大分数 + 玩家名，颜色就是各自那半边
   textAlign(CENTER, TOP);
-  fill(120, 190, 255); textSize(42);
-  text(g2pScoreL, midX - 190, 10);
-  fill(255, 185, 110); textSize(42);
-  text(g2pScoreR, midX + 190, 10);
-  fill(190, 178, 158); textSize(12);
-  text("左边玩家", midX - 190, 60);
-  text("右边玩家", midX + 190, 60);
+  fill(G2P_C_L[0], G2P_C_L[1], G2P_C_L[2]);
+  textSize(56);
+  text(g2pScoreL, 66, 10);
+  textSize(13);
+  text("玩 家 1", 66, 78);
 
-  fill(leftTime <= 10 ? color(240, 130, 100) : color(255)); textSize(30);
-  text(ceil(leftTime), midX, 14);
-  fill(190, 178, 158); textSize(12);
-  text("秒", midX, 50);
+  fill(G2P_C_R[0], G2P_C_R[1], G2P_C_R[2]);
+  textSize(56);
+  text(g2pScoreR, width - 66, 10);
+  textSize(13);
+  text("玩 家 2", width - 66, 78);
 
-  // 两边各自的目标：第 1 段中间一个大圈，第 2 段左蓝右橙两个小圈
-  textAlign(CENTER, CENTER);
+  // 题目卡：第 1 段两边同一题，一张卡居中；第 2 段各出各的，左右各一张（描边各用各的颜色）
+  const frac = constrain(1 - (now - g2pRoundStartT) / (g2pRoundLen * 1000), 0, 1);
   if (g2pPhase === 1) {
-    drawGestureRing(midX, 140, 62, g2pTargetL, null, null);
-    fill(222, 168, 62); textSize(13);
-    text("两边都做这个 · 第 1 段", midX, 218);
+    drawG2Card(midX, 96, 360, 176, g2pTargetL, color(238, 236, 230), frac);
   } else {
-    const cL = color(63, 168, 232);
-    const cR = color(255, 170, 90);
-    drawGestureRing(midX * 0.5, 140, 52, g2pTargetL, null, cL);
-    drawGestureRing(midX * 1.5, 140, 52, g2pTargetR, null, cR);
-    fill(190, 178, 158); textSize(13);
-    text("蓝圈 · 做这个", midX * 0.5, 204);
-    text("橙圈 · 做这个", midX * 1.5, 204);
-    fill(234, 190, 92); textSize(13);
-    text("第 2 段 · 各出各的题", midX, 226);
+    drawG2Card(midX * 0.5, 96, 300, 168, g2pTargetL, color(G2P_C_L[0], G2P_C_L[1], G2P_C_L[2]), frac);
+    drawG2Card(midX * 1.5, 96, 300, 168, g2pTargetR, color(G2P_C_R[0], G2P_C_R[1], G2P_C_R[2]), frac);
   }
 
   // 左右两侧各自的实时状态
   g2pDrawSide(midX * 0.5, "L");
   g2pDrawSide(midX * 1.5, "R");
 
-  // 摄像头看到的每只手都标一个小圆牌：蓝 L = 这只手算左边玩家，橙 R = 算右边玩家。
-  // 一个人两只手一起测的时候最容易搞混"我举的这只手到底算谁"，画出来一看就明白。
+  // 每只手都标一个小圆牌：这只手现在算哪一边的（一个人举两只手单独测时最容易搞混）
   for (let i = 0; i < hands.length; i++) {
     if (hands[i].length < 21) continue;
     const hx = g2pHandX(i);
     if (hx === null) continue;
     const hy = hands[i][9].y;
     const isLeft = hx < midX;
+    const c = isLeft ? G2P_C_L : G2P_C_R;
     noStroke();
-    fill(isLeft ? color(63, 168, 232, 220) : color(255, 170, 90, 220));
-    circle(hx, hy, 28);
-    fill(16, 22, 32); textSize(13); textAlign(CENTER, CENTER);
-    text(isLeft ? "L" : "R", hx, hy - 1);
+    fill(c[0], c[1], c[2], 228);
+    circle(hx, hy, 26);
+    fill(10, 14, 18); textSize(12); textAlign(CENTER, CENTER);
+    text(isLeft ? "1" : "2", hx, hy - 1);
   }
 
-  // 本轮剩余时间：底部一条细进度
-  const frac = constrain(1 - (now - g2pRoundStartT) / (g2pRoundLen * 1000), 0, 1);
+  // 整局剩余时间：贴着顶边一条细线（比分在它下面），最后 10 秒转红
+  const timeFrac = constrain(leftTime / G2P_TIME, 0, 1);
   noStroke();
-  fill(40, 52, 70);
-  rect(0, height - 10, width, 10);
-  fill(frac > 0.35 ? color(63, 168, 232) : color(255, 140, 90));
-  rect(0, height - 10, width * frac, 10);
+  fill(38, 44, 52);
+  rect(0, 0, width, 10);
+  fill(leftTime <= 10 ? color(232, 90, 80) : color(238, 236, 230));
+  rect(0, 0, width * timeFrac, 10);
+
+  // 左下角两个圆钮：重玩 / 返回封面（键盘 R / M 照样能用，钮上悬停会提示）
+  drawHudRoundBtn(0, "↻", "重玩这一局 （R）");
+  drawHudRoundBtn(1, "←", "返回封面 （M）");
 
   // 第 1 段转第 2 段时，屏幕中间弹一下大字，别让人莫名其妙
   if (g2pPhaseFlash > 0 && now - g2pPhaseFlash < 1500) {
@@ -1135,81 +1303,86 @@ function drawGame2() {
   pop();
 }
 
-// 一侧玩家的显示：他在哪半边、现在比的是什么手势、这一轮判了没有
-function g2pDrawSide(cx, side) {
-  const now = millis();
-  const isL = side === "L";
-  const res = isL ? g2pResL : g2pResR;
-  const live = isL ? g2pNowL : g2pNowR;
-  const act = isL ? g2pActL : g2pActR;
-  const flashT = isL ? g2pFlashL : g2pFlashR;
-  const flashOk = isL ? g2pFlashOkL : g2pFlashOkR;
-  const g = res !== "idle" ? act.g : live;   // 已经答过就显示答的那个，否则显示实时识别
-  const cy = height * 0.62;
-
-  // 判定瞬间的半屏泛光：对绿错红，0.45 秒淡出（判错的红色压淡一点，不要像在报警）
-  if (now - flashT < 450) {
-    const a = (flashOk ? 52 : 40) * (1 - (now - flashT) / 450);
-    noStroke();
-    fill(flashOk ? color(80, 255, 140, a) : color(240, 120, 90, a));
-    rect(isL ? 0 : width / 2, 0, width / 2, height);
-  }
-
+// 双人 PK 的题目卡：emoji + 手势名 + 本轮剩余时间条（描边用这一侧的顔色）
+function drawG2Card(cx, top, w, h, g, strokeCol, frac) {
   push();
+  noStroke();
+  fill(8, 8, 10, 238);
+  rect(cx - w / 2, top, w, h, 20);
+  stroke(strokeCol);
+  strokeWeight(3);
+  noFill();
+  rect(cx - w / 2, top, w, h, 20);
+
   textAlign(CENTER, CENTER);
   noStroke();
-  if (g === "none") {
-    // 还没识别到手：画个空心圈占位，比一个小圆点更像"这里是你的位置"
-    noFill(); stroke(84, 100, 126); strokeWeight(2);
-    circle(cx, cy, 78);
-    noStroke();
-  } else {
-    fill(255); textSize(66);
-    text(GESTURE_EMOJI[g], cx, cy);
-  }
-  fill(190, 178, 158); textSize(16);
-  text(g === "none" ? "把手放进这一侧" : GESTURE_NAMES[g], cx, cy + 56);
+  fill(255);
+  textSize(min(w * 0.23, 78));
+  text(GESTURE_EMOJI[g], cx, top + h * 0.34);
+  textSize(min(w * 0.11, 34));
+  text(GESTURE_NAMES[g], cx, top + h * 0.67);
 
-  if (res === "ok") {
-    fill(120, 255, 160); textSize(26);
-    text("✓ +1", cx, cy + 100);
-  } else if (res === "bad") {
-    fill(240, 130, 100); textSize(24);
-    text("✗ 做错了", cx, cy + 100);
-  } else {
-    if (g !== "none") {
-      fill(120, 140, 170); textSize(17);
-      text("等你出拳", cx, cy + 100);
-    }
+  // 本轮剩余时间：白条，只剩不到三成时转红
+  const bw = w - 40, bh = 11, by = top + h - 26;
+  noFill();
+  stroke(238, 236, 230, 200);
+  strokeWeight(2);
+  rect(cx - bw / 2, by, bw, bh, 6);
+  noStroke();
+  if (frac > 0.02) {
+    fill(frac < 0.3 ? color(230, 88, 78) : color(240, 238, 232));
+    rect(cx - bw / 2 + 2, by + 2, (bw - 4) * frac, bh - 4, 4);
   }
   pop();
 }
 
+// 一侧玩家的底色与判定反馈。中间不放 emoji、不写文字 —— 手就在摄像头里，骨架本身已经分了色
+function g2pDrawSide(cx, side) {
+  const now = millis();
+  const isL = side === "L";
+  const flashT = isL ? g2pFlashL : g2pFlashR;
+  const flashOk = isL ? g2pFlashOkL : g2pFlashOkR;
+  const c = isL ? G2P_C_L : G2P_C_R;
+  const x0 = isL ? 0 : width / 2;
+
+  // 平时：这半边压一层几乎是本色的极淡底色，左右归属一直成立，但完全不影响看镜头
+  noStroke();
+  fill(c[0], c[1], c[2], 10);
+  rect(x0, 0, width / 2, height);
+
+  // 判定瞬间：做对 → 这整半边亮起自己的颜色（半透明，镜头照样透得出来）
+  //           做错 → 压一层很淡的暗红，别做得像报警
+  if (now - flashT < 520) {
+    const t = 1 - (now - flashT) / 520;
+    noStroke();
+    if (flashOk) fill(c[0], c[1], c[2], 92 * t);
+    else fill(190, 70, 60, 52 * t);
+    rect(x0, 0, width / 2, height);
+  }
+}
+
 function drawGameOver2() {
   push();
-  fill(10, 14, 20, 215);
+  fill(8, 9, 11, 224);
   rect(0, 0, width, height);
   textAlign(CENTER, CENTER);
   const lWin = g2pScoreL > g2pScoreR;
   const rWin = g2pScoreR > g2pScoreL;
-  fill(lWin || rWin ? color(150, 210, 130) : color(234, 190, 92)); textSize(42);
-  text(lWin ? "左边赢了！" : rWin ? "右边赢了！" : "平局！", width / 2, height / 2 - 160);
-  fill(255); textSize(58);
-  text(g2pScoreL + " : " + g2pScoreR, width / 2, height / 2 - 82);
-  fill(190, 178, 158); textSize(15);
-  text("左边玩家 : 右边玩家", width / 2, height / 2 - 30);
-  if (lastNewRecord === 2) { fill(234, 190, 92); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 + 6); }
-  fill(190, 178, 158); textSize(15);
-  text("规则：跟着屏幕做一样的手势 · 做错这轮该边就废了", width / 2, height / 2 + 44);
-  // 重新挑战按钮（可点击，也可按 R）
-  btnRetry = { x: width / 2, y: height / 2 + 108, w: 240, h: 58 };
-  noStroke();
-  fill(63, 168, 232);
-  rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 29);
-  fill(16, 22, 32); textSize(20);
-  text("重新挑战", btnRetry.x, btnRetry.y);
-  fill(190, 178, 158); textSize(15);
-  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
+  const cL = color(G2P_C_L[0], G2P_C_L[1], G2P_C_L[2]);
+  const cR = color(G2P_C_R[0], G2P_C_R[1], G2P_C_R[2]);
+  // 赢的那一方用自己的颜色说话
+  fill(lWin ? cL : rWin ? cR : color(238, 236, 230));
+  textSize(42);
+  text(lWin ? "玩家 1 赢" : rWin ? "玩家 2 赢" : "平局", width / 2, height / 2 - 178);
+  // 比分：左青右橙，中间一个灰冒号
+  textSize(72);
+  fill(cL); text(g2pScoreL, width / 2 - 86, height / 2 - 94);
+  fill(cR); text(g2pScoreR, width / 2 + 86, height / 2 - 94);
+  fill(150, 150, 150); textSize(32); text(":", width / 2, height / 2 - 98);
+  if (lastNewRecord === 2) { fill(234, 190, 92); textSize(20); text("★ 本机最高分 " + best.g2, width / 2, height / 2 - 22); }
+  fill(160, 155, 145); textSize(14);
+  text("前 30 秒抢同一题 · 之后各做各的", width / 2, height / 2 + 24);
+  drawEndButtons("重新挑战", height / 2 + 96);
   pop();
 }
 
@@ -1236,14 +1409,13 @@ let g1TimeTotal = 5;
 let g1TimeLeft = 5;
 let g1State = "intro";               // intro / doing / result / win / lose
 let g1StateT = 0;
-let g1Msg = "";
-let g1MsgT = 0;
 let g1MatchFrames = 0;               // 双手匹配连续帧数
 let g1CoolT = 0;                     // 结算冷却结束时间
 let g1NeedRelease = false;           // 结算后需"重新做一次"才能再匹配（防手一直举着自动过关）
+let g1GreenT = -99999;               // 上一次做对的时刻：整屏泛一层绿就靠它
+let g1PopT = -99999;                 // 换题的时刻：新卡轻轻弹一下
 let g1Marks = [];                    // 本关 6 个目标的结果：null 未做 / "ok" 做对 / "miss" 漏掉
 let g1Streak = 0;                    // 连对计数（跨关累计，漏一个清零）
-let g1FlashGain = 0;                 // 上一次做对拿到的分数（"命中"动画里往上飘的数字）
 
 function startGame1() {
   currentGame = 1;
@@ -1253,10 +1425,20 @@ function startGame1() {
 function beginGame1() {
   gameState = "playing";
   lastNewRecord = 0;         // 新一局开始，清掉上一局的新纪录标记
+  // 游戏一要看得见自己的手：摄像头全屏 + 骨架默认开（V / K 随时关）
+  showCamera = true;
+  showSkeleton = true;
+  g1GreenT = -99999;
+  g1PopT = -99999;
   g1Score = 0;
   g1Level = 0;
   g1Streak = 0;
   startG1Level();
+}
+
+// 关卡开场停留时长：第一关多停一会儿，让人把三层文字读完；后面几关不拖节奏
+function g1IntroLen() {
+  return g1Level === 0 ? 3600 : 1800;
 }
 
 function startG1Level() {
@@ -1267,15 +1449,19 @@ function startG1Level() {
   g1Marks = [];
   for (let i = 0; i < G1_TOTAL; i++) g1Marks.push(null);
   g1Targets = [];
+  // 最后一关多一个彩蛋手势 👍（"棒！"）：前五关只有石头剪刀布，第六关才第一次见到它
+  const pool = g1Level >= G1_LEVELS.length - 1 ? GESTURES.concat(["thumb"]) : GESTURES;
+  const hasBonus = pool.indexOf("thumb") >= 0;
   for (let i = 0; i < G1_TOTAL; i++) {
     // 相邻两个目标不能完全一样：否则手一直举着不动就能白拿下一个，也让人分不清是"又出一题"还是"没反应"
     let t = null, guard = 0;
     do {
-      const left = random(GESTURES);
+      // 彩蛋固定放在第 3 题：开局就出太突兀，放中间正好"前面都顺、突然来一个新东西"
+      const left = (hasBonus && i === 2) ? "thumb" : random(pool);
       let right = null;
       if (lv.hands === 2) {
         // 左右一定不同：双手关如果两边一样，"同时做两个手势"就没有意义了
-        do { right = random(GESTURES); } while (right === left);
+        do { right = random(pool); } while (right === left);
       }
       // 镜面关：把"左手该做的"和"右手该做的"直接对调。
       // 这样判定和绘制都不用改，屏幕上左边的圈就是左手要做的那个
@@ -1294,7 +1480,6 @@ function nextG1Target() {
     const lv = G1_LEVELS[g1Level];
     if (g1Correct >= lv.need) {
       g1Score += 20;                 // 过关奖励
-      g1Msg = "过关！ +20 奖励";
       g1State = "result";
       g1StateT = millis();
       sfxWin();                      // 过关提示音
@@ -1343,13 +1528,12 @@ function checkG1Match() {
 function updateG1() {
   const now = millis();
   if (g1State === "intro") {
-    if (now - g1StateT > 1500) nextG1Target();
+    if (now - g1StateT > g1IntroLen()) nextG1Target();
   } else if (g1State === "doing") {
     g1TimeLeft = g1TimeTotal - (now - g1StateT) / 1000;
     if (g1TimeLeft <= 0) {
       g1Marks[g1Round] = "miss";
       g1Streak = 0;                  // 漏一个，连对归零
-      g1Msg = "时间到 · 漏了一个"; g1MsgT = now;
       g1Round++;
       nextG1Target();
       return;
@@ -1360,27 +1544,17 @@ function updateG1() {
       g1Streak++;
       // 连对 3 个起每个多给分，最多多给 10 分（连对 8 个封顶）——给"稳住不要抖"一个理由
       const bonus = g1Streak >= 3 ? min((g1Streak - 2) * 2, 10) : 0;
-      g1FlashGain = 10 + bonus;
-      g1Score += g1FlashGain;
-      g1Msg = "正确 +" + g1FlashGain + (bonus > 0 ? " · 连对 x" + g1Streak : "");
-      g1MsgT = now;
+      g1Score += 10 + bonus;
       sfxGood();                     // 做对提示音
       g1NeedRelease = true;   // 结算后必须"重新做一次"才能再匹配（防手一直举着自动连过）
-      // 成功粒子：从目标下方散开（短促，不遮住手势）
-      if (G1_LEVELS[g1Level].hands === 2) {
-        spawnBurst(width / 2 - 170, height / 2 - 30);
-        spawnBurst(width / 2 + 170, height / 2 - 30);
-      } else {
-        spawnBurst(width / 2, height / 2 - 20);
-      }
-      // 先停在"命中"这一幕 0.38 秒：圆盘变绿打勾、分数往上飘，玩家才看得见自己做对了
-      g1State = "hit";
-      g1StateT = now;
-    }
-  } else if (g1State === "hit") {
-    if (now - g1StateT > 380) {
+      // 做对就立刻换下一题，不等进度条走完：
+      // 反馈全部交给颜色——整屏泛一层绿、卡片边框变绿并弹一下，一个字的解释都不写
+      g1GreenT = now;
+      g1PopT = now;
+      spawnBurst(width / 2, 200);
       g1Round++;
       nextG1Target();
+      return;
     }
   } else if (g1State === "result") {
     if (now - g1StateT > 1700) {
@@ -1396,151 +1570,154 @@ function updateG1() {
   }
 }
 
-function drawG1Target() {
-  const lv = G1_LEVELS[g1Level];
-  const cy = height / 2 - 70;
-  const r = min(110, height * 0.17);
-  // "命中"这一幕：圆盘外圈绿光扩散、右上打勾、分数往上飘（0.38 秒后自动换下一题）
-  const hit = g1State === "hit";
-  const ht = hit ? constrain((millis() - g1StateT) / 380, 0, 1) : 0;
-  if (lv.hands === 1) {
-    // 单手：屏幕中央一个目标（深色圆盘 + 高亮圆环 + 手势 emoji）
-    drawGestureRing(width / 2, cy, r, g1Target.left, null);
-    if (hit) drawG1Hit(width / 2, cy, r, ht);
-    fill(255); textSize(22);
-    text("做出相同手势", width / 2, cy + r + 36);
-  } else {
-    // 双手：左右并排两个目标，明确标出左手 / 右手
-    drawGestureRing(width / 2 - 170, cy, r, g1Target.left, "左手");
-    drawGestureRing(width / 2 + 170, cy, r, g1Target.right, "右手");
-    if (hit) {
-      drawG1Hit(width / 2 - 170, cy, r, ht);
-      drawG1Hit(width / 2 + 170, cy, r, ht);
-    }
-    fill(255); textSize(22);
-    text(lv.mirror ? "左圈用右手做 · 右圈用左手做" : "两只手同时做出这两个手势", width / 2, cy + r + 36);
-  }
-}
-
-// 做对的那一下：绿色光环从圆盘往外扩、右上角打勾、分数飘上去
-function drawG1Hit(x, cy, r, t) {
+// 顶部题目卡（学 mid-air 的任务卡）：大 emoji → 手势名 → 第几个 → 剩余时间条。
+// 一题只有这一张卡，一张卡只放这四样东西。
+function drawG1Card(cx, top, w, h, g, popAmt) {
   push();
-  noFill();
-  stroke(150, 210, 130, 235 * (1 - t));
-  strokeWeight(1 + 6 * (1 - t));
-  ellipse(x, cy, (r * 2 + 10) * (1 + 0.2 * t));
-  noStroke();
-  fill(150, 210, 130, 255 * (1 - t * 0.85));
   textAlign(CENTER, CENTER);
-  textSize(38);
-  text("✓", x + r * 0.74, cy - r * 0.74);
-  fill(255, 225, 130, 255 * (1 - t));
-  textSize(26);
-  text("+" + g1FlashGain, x, cy - r - 14 - 34 * t);
+  // 换题瞬间弹一下：以卡片中心为基准放大 5% 再回落
+  translate(cx, top + h / 2);
+  scale(1 + popAmt * 0.05);
+  translate(-cx, -(top + h / 2));
+
+  const x0 = cx - w / 2;
+  noStroke();
+  fill(8, 8, 10, 240);
+  rect(x0, top, w, h, 22);
+
+  // 白描边；做对的那一下整圈变绿
+  const ok = constrain(1 - (millis() - g1GreenT) / 450, 0, 1);
+  stroke(lerpColor(color(238, 236, 230), color(150, 210, 130), ok));
+  strokeWeight(3);
+  noFill();
+  rect(x0, top, w, h, 22);
+
+  // emoji：卡里最大的一件东西
+  noStroke();
+  fill(255);
+  textSize(min(w * 0.19, 74));
+  text(GESTURE_EMOJI[g], cx, top + h * 0.28);
+
+  // 手势名
+  textSize(min(w * 0.10, 34));
+  text(GESTURE_NAMES[g], cx, top + h * 0.60);
+
+  // 第几个
+  fill(178, 174, 166);
+  textSize(13);
+  text("第 " + (g1Round + 1) + " / " + G1_TOTAL + " 个", cx, top + h * 0.78);
+
+  // 剩余时间条：白色描边胶囊 + 白色填充；只剩 3 秒才转红提醒
+  const frac = constrain(g1TimeLeft / g1TimeTotal, 0, 1);
+  const bw = w - 44, bh = 12, by = top + h - 30;
+  noFill();
+  stroke(238, 236, 230, 210);
+  strokeWeight(2);
+  rect(cx - bw / 2, by, bw, bh, 6);
+  noStroke();
+  if (frac > 0.015) {
+    fill(g1TimeLeft <= 3 ? color(230, 88, 78) : color(240, 238, 232));
+    rect(cx - bw / 2 + 2, by + 2, (bw - 4) * frac, bh - 4, 4);
+  }
   pop();
 }
 
 function drawGame1() {
   push();
   const lv = G1_LEVELS[g1Level];
+  // 摄像头没画面时铺深黑，别露出画布那层暖褐底色（那是提灯照影的场景色）
+  const camLive = showCamera && video && video.elt && video.elt.readyState >= 2;
+  if (!camLive) { noStroke(); fill(10, 10, 10); rect(0, 0, width, height); }
   textAlign(CENTER, TOP);
 
   if (g1State === "intro") {
-    // 关卡开始画面：大字标题 + 规则提示
-    fill(255); textSize(42);
-    text("第 " + (g1Level + 1) + " / " + G1_LEVELS.length + " 关", width / 2, height / 2 - 150);
-    fill(190, 178, 158); textSize(20);
-    text(lv.label + "模式 · 共 " + G1_TOTAL + " 个手势 · 做对 " + lv.need + " 个过关", width / 2, height / 2 - 96);
-    fill(234, 190, 92); textSize(18);
-    text(lv.mirror ? "左右互换：左边圈用右手做，右边圈用左手做" : "屏幕显示手势 → 你做出相同的手势", width / 2, height / 2 - 48);
-    fill(255); textSize(20);
-    text("总分 " + g1Score, width / 2, height / 2 + 4);
+    // 关卡开场：学 mid-air 的 Stage 开屏——三层文字，从"这是什么性质"到"第几关"再到"一句规则"。
+    // 摄像头画面先压暗到几乎黑，只留人影轮廓，文字才压得住。
+    const t = constrain((millis() - g1StateT) / g1IntroLen(), 0, 1);
+    const secTxt = (lv.time % 1 === 0) ? String(lv.time) : lv.time.toFixed(1);
+    noStroke();
+    fill(6, 5, 4, 196);
+    rect(0, 0, width, height);
+    textAlign(CENTER, TOP);
+
+    // 顶部小卡：红色问号 + 准备 + 1.5 秒进度条（进度条走完就出第一个手势）
+    const cw = 250, ch = 84, cyTop = 24;
+    const cx0 = width / 2 - cw / 2;
+    fill(10, 10, 12, 226);
+    rect(cx0, cyTop, cw, ch, 14);
+    noFill();
+    stroke(238, 236, 230, 185);
+    strokeWeight(2);
+    rect(cx0, cyTop, cw, ch, 14);
+    noStroke();
+    fill(226, 104, 82);
+    textSize(24);
+    text("?", width / 2, cyTop + 5);
+    fill(206, 198, 186);
+    textSize(12);
+    text("准 备", width / 2, cyTop + 36);
+    fill(58, 54, 48);
+    rect(cx0 + 16, cyTop + ch - 16, cw - 32, 5, 3);
+    fill(240, 238, 232);
+    rect(cx0 + 16, cyTop + ch - 16, (cw - 32) * t, 5, 3);
+
+    // 中间三层：性质标签（黄小字）→ 关卡号（白巨字）→ 规则（灰小字）
+    const midY = height * 0.52;
+    fill(234, 190, 92);
+    textSize(15);
+    text(lv.label + " · 每个 " + secTxt + " 秒", width / 2, midY - 96);
+    fill(255);
+    textSize(70);
+    text("第 " + (g1Level + 1) + " 关", width / 2, midY - 72);
+    fill(196, 188, 174);
+    textSize(16);
+    text("共 " + G1_TOTAL + " 个手势 · 做对 " + lv.need + " 个过关", width / 2, midY + 20);
+    pop();
     return;
   }
 
-  // 顶部 HUD：左侧信息面板（关卡 / 做对 / 总分 / 连对）
-  noStroke();
-  fill(46, 38, 28, 214);
-  rect(14, 12, 215, 112, 14);
+  // 做对的那一下：整屏泛一层绿，半透明所以还能看见镜头里的自己，0.45 秒淡掉
+  const gt = millis() - g1GreenT;
+  if (gt < 450) {
+    noStroke();
+    fill(108, 226, 138, 96 * (1 - gt / 450));
+    rect(0, 0, width, height);
+  }
+
+  // 左上只留两样：第几关 + 分数。解释性文字一律不写
   textAlign(LEFT, TOP);
-  fill(255); textSize(18);
-  text("第 " + (g1Level + 1) + " / " + G1_LEVELS.length + " 关 · " + lv.label, 30, 20);
-  fill(150, 210, 130); textSize(16);
-  text("做对 " + g1Correct + " / " + G1_TOTAL, 30, 48);
-  fill(255); textSize(16);
-  text("总分 " + g1Score, 30, 74);
-  fill(g1Streak >= 3 ? color(234, 190, 92) : color(190, 178, 158)); textSize(16);
-  text(g1Streak >= 2 ? "连对 x" + g1Streak : "连对 —", 30, 100);
+  fill(234, 190, 92);
+  textSize(13);
+  text("第 " + (g1Level + 1) + " 关", 22, 20);
+  fill(79, 232, 245);
+  textSize(46);
+  text(g1Score, 20, 38);
+  fill(79, 232, 245, 175);
+  textSize(11);
+  text("分", 22, 92);
 
-  // 中央倒计时条 + 数字（最后 1 秒变红并轻微跳动，让人一眼知道没时间了）
-  const frac = constrain(g1TimeLeft / g1TimeTotal, 0, 1);
-  const urgent = g1State === "doing" && g1TimeLeft <= 1.2;
-  noStroke();
-  fill(74, 62, 46);
-  rect(width / 2 - 150, 16, 300, 8);
-  fill(urgent ? color(240, 120, 90) : (frac > 0.3 ? color(222, 168, 62) : color(220, 80, 80)));
-  rect(width / 2 - 150, 16, 300 * frac, 8);
-  textAlign(CENTER, TOP);
-  fill(urgent ? color(240, 130, 100) : color(255));
-  textSize(urgent ? 32 + sin(millis() / 55) * 3 : 28);
-  text(max(ceil(g1TimeLeft), 0), width / 2, 30);
-
-  // 本关 6 个目标的结果一目了然：做对亮绿、漏掉灰色、还没做是空心圈
-  for (let i = 0; i < G1_TOTAL; i++) {
-    const px = width / 2 - (G1_TOTAL - 1) * 13 + i * 26;
-    const py = 80;
-    if (g1Marks[i] === "ok") {
-      noStroke(); fill(150, 210, 130); circle(px, py, 13);
-    } else if (g1Marks[i] === "miss") {
-      noStroke(); fill(88, 98, 114); circle(px, py, 13);
+  // 顶部题目卡：题目就是这一张卡，手势、第几个、剩余时间都在里面
+  if (g1State === "doing") {
+    const popAmt = constrain(1 - (millis() - g1PopT) / 260, 0, 1);
+    if (lv.hands === 1) {
+      drawG1Card(width / 2, 16, 384, 206, g1Target.left, popAmt);
     } else {
-      noFill(); stroke(80, 95, 115); strokeWeight(2); circle(px, py, 13); noStroke();
+      drawG1Card(width / 2 - 148, 16, 288, 196, g1Target.left, popAmt);
+      drawG1Card(width / 2 + 148, 16, 288, 196, g1Target.right, popAmt);
     }
   }
 
-  // 目标手势（圆环底座 + 左手/右手徽标）；过关那一刻不画，让"过关"两个字占据中央
-  if (g1State !== "result") drawG1Target();
-
-  // 底部识别状态条：单手一条居中 / 双手左右各一条（颜色按状态分层）
-  // 匹配成功时短暂显示"匹配成功"，1.3 秒后恢复实时识别状态
-  const justSuccess = millis() - g1MsgT < 1300 && g1Msg.indexOf("正确") === 0;
-  if (lv.hands === 1) {
-    if (justSuccess) {
-      drawStatusBar("匹配成功 " + g1Msg, color(150, 210, 130));
-    } else {
-      drawStatusBar("识别： " + handStatusText(0), handStatusColor(0));
-    }
-  } else {
-    if (justSuccess) {
-      drawStatusBar("左：匹配成功", color(150, 210, 130), width / 2 - 170);
-      drawStatusBar("右：匹配成功", color(150, 210, 130), width / 2 + 170);
-    } else {
-      const idxL = handSides.indexOf("Left");
-      const idxR = handSides.indexOf("Right");
-      drawStatusBar("左： " + handStatusText(idxL), handStatusColor(idxL), width / 2 - 170);
-      drawStatusBar("右： " + handStatusText(idxR), handStatusColor(idxR), width / 2 + 170);
-    }
-  }
-
-  // 成功/提示反馈（短暂显示，不持续闪烁）
-  if (millis() - g1MsgT < 1300 && g1State !== "result") {
-    fill(150, 210, 130); textSize(22);
-    text(g1Msg, width / 2, height / 2 + 104);
-  }
-
-  // 过关这一幕：中央大字 + 奖励 + 下一关预告（1.7 秒后自动进下一关）
+  // 过关这一幕：就两行字，1.7 秒后自动进下一关
   if (g1State === "result") {
-    fill(150, 210, 130); textSize(48);
-    text("过关！", width / 2, height / 2 - 110);
-    fill(234, 190, 92); textSize(24);
-    text("+20 奖励", width / 2, height / 2 - 50);
-    fill(255); textSize(20);
-    text("总分 " + g1Score, width / 2, height / 2 - 6);
+    noStroke();
+    fill(6, 5, 4, 130);
+    rect(0, 0, width, height);
+    textAlign(CENTER, CENTER);
+    fill(150, 210, 130); textSize(58);
+    text("过关", width / 2, height / 2 - 32);
     fill(204, 192, 172); textSize(18);
     const nx = G1_LEVELS[g1Level + 1];
-    text(nx ? ("下一关：" + nx.label + " · 每个 " + nx.time + " 秒")
-             : ("全部 " + G1_LEVELS.length + " 关完成"),
-         width / 2, height / 2 + 46);
+    text(nx ? ("下一关 · " + nx.label) : "全部完成", width / 2, height / 2 + 46);
   }
   pop();
 }
@@ -1564,15 +1741,7 @@ function drawGameOver1() {
     text("总分 " + g1Score, width / 2, height / 2 - 78);
     if (lastNewRecord === 1) { fill(234, 190, 92); textSize(24); text("★ 新纪录！", width / 2, height / 2 - 44); }
   }
-  // 重新挑战按钮（可点击，也可按 R）
-  btnRetry = { x: width / 2, y: height / 2 + 40, w: 240, h: 58 };
-  noStroke();
-  fill(63, 168, 232);
-  rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 29);
-  fill(16, 22, 32); textSize(20);
-  text("重新挑战", btnRetry.x, btnRetry.y);
-  fill(190, 178, 158); textSize(15);
-  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 26);
+  drawEndButtons("重新挑战", height / 2 + 40);
   pop();
 }
 
@@ -1647,6 +1816,8 @@ function drawIntroDust() {
 }
 
 function draw() {
+  // 左下角那条 DOM 状态条会压住画布里的圆钮：只在封面显示，进游戏就收起来
+  syncInGameClass();
   // 设置面板的实时状态每 20 帧刷新一次（面板关闭时函数内部直接跳过，不写 DOM）
   if (frameCount % 20 === 0) updateSettingsPanel(false);
   // 封面：画布清成透明，只画浮尘，真正的封面是压在上面的 DOM
@@ -1672,10 +1843,19 @@ function draw() {
   if (gameState === "ready") { updateReady(); drawReady(); return; }
   // 面部追踪只给第三关用：别的界面开着它只会白白吃掉帧率，手势识别就跟着变卡
   if (currentGame === 3) updateFace();
-  if (showCamera) drawCamera();
-  if (showHandTracking) {        // C 键：手势识别线（骨架连线 + 手腕标签，绑定在手上）
+  // 游戏二：同样要看自己的手，骨架按左右两边分色
+  if (currentGame === 1) {
+    if (showCamera) drawCameraFull();
     if (showSkeleton) drawSkeleton();
-    drawHandLabels();
+  } else if (currentGame === 2) {
+    if (showCamera) drawCameraFull();
+    if (showSkeleton) drawSkeletonSided();
+  } else {
+    if (showCamera) drawCamera();
+    if (showHandTracking) {      // C 键：手势识别线（骨架连线 + 手腕标签，绑定在手上）
+      if (showSkeleton) drawSkeleton();
+      drawHandLabels();
+    }
   }
   updateGesture();
   if (gameState === "playing") {
@@ -1780,17 +1960,8 @@ function keyPressed() {
     playerGestureT = millis();
   }
   if (gameState === "gameover") {
-    if (key === "r" || key === "R") {
-      // 重开不进准备页：手刚才还在画面里，直接重来
-      if (currentGame === 1) {
-        if (g1State === "win") beginGame1();
-        else startG1Level();
-      } else if (currentGame === 2) {
-        beginGame2();
-      } else if (currentGame === 3) {
-        beginGame3();
-      }
-    }
+    // 重开不进准备页：手刚才还在画面里，直接重来
+    if (key === "r" || key === "R") retryCurrentGame();
     if (key === "m" || key === "M") showMenu();
   }
 }
@@ -1798,18 +1969,22 @@ function keyPressed() {
 // 准备页：点一下画面 = 直接开始
 function mousePressed() {
   if (gameState === "ready") { beginCurrentGame(); return; }
-  if (gameState !== "gameover") return;
-  const bx = btnRetry.x, by = btnRetry.y, bw = btnRetry.w, bh = btnRetry.h;
-  if (mouseX > bx - bw / 2 && mouseX < bx + bw / 2 && mouseY > by - bh / 2 && mouseY < by + bh / 2) {
-    if (currentGame === 1) {
-      if (g1State === "win") beginGame1();
-      else startG1Level();
-    } else if (currentGame === 2) {
-      beginGame2();
-    } else if (currentGame === 3) {
-      beginGame3();
+  // 游戏进行中：左下角两个圆钮可点（重玩 / 返回封面）。游戏一沿用原来的结算页按钮，不受影响
+  if (gameState === "playing" && currentGame !== 1) {
+    if (dist(mouseX, mouseY, hudBtnPos(0).x, hudBtnPos(0).y) < HUD_BTN_R + 5) {
+      retryCurrentGame();
+      return;
     }
+    if (dist(mouseX, mouseY, hudBtnPos(1).x, hudBtnPos(1).y) < HUD_BTN_R + 5) {
+      showMenu();
+      return;
+    }
+    return;
   }
+  if (gameState !== "gameover") return;
+  // 主按钮 = 再来一次，次按钮 = 回封面（R / M 两个键照样能用）
+  if (insideBtn(btnRetry)) { retryCurrentGame(); return; }
+  if (insideBtn(btnHome)) { showMenu(); return; }
 }
 
 function windowResized() {
@@ -1885,6 +2060,28 @@ function g3RankIndex() {
 }
 function g3RankName() {
   return G3_RANK_LIST[g3RankIndex()].name;
+}
+// 距下一段还差多少（mid-air 的 "White Belt — 50 pts to Yellow" 那种写法：
+// 只报名字玩家不知道该往哪练，报出差多少才有目标感）
+function g3NextRankHint() {
+  const i = g3RankIndex();
+  if (i >= 4) return "已经是最高段位";
+  if (i === 0) {
+    const need = G3_STARS[2] - g3Caught;      // 三星满 = 白银
+    return need > 0 ? "距白银还差 " + need + " 个" : "距白银还差连击";
+  }
+  if (i === 1) {
+    const need = 60 - g3Caught;               // 钻石
+    return need > 0 ? "距钻石还差 " + need + " 个" : "";
+  }
+  if (i === 2) {
+    const need = 75 - g3Caught;               // 皇冠（还要连击 x20）
+    if (need > 0) return "距皇冠还差 " + need + " 个";
+    return g3MaxCombo >= 20 ? "" : "距皇冠还差连击 x20";
+  }
+  const need = 90 - g3Caught;                 // 王者（还要连击 x30）
+  if (need > 0) return "距王者还差 " + need + " 个";
+  return g3MaxCombo >= 30 ? "" : "距王者还差连击 x30";
 }
 function g3RankColor() {
   const c = G3_RANK_LIST[g3RankIndex()].color;
@@ -2507,37 +2704,25 @@ function drawGame3() {
   const camOkNow = !!(video && video.elt && video.elt.readyState >= 2);
   const gotStars = g3StarCount();
 
-  // 左上：分数 + 三颗星。星级是这一局的主线目标，所以放到一眼就能看到的大小
+  // 左上：分数 + 连击上下叠在一角（两级信息同角，不另占地方）
   noStroke();
-  fill(46, 38, 28, 214);
-  rect(14, 12, 236, 152, 14);
+  fill(10, 9, 8, 150);
+  rect(14, 12, 188, 88, 12);
   textAlign(LEFT, TOP);
   fill(255);
-  textSize(19);
-  text("得分 " + g3Score, 28, 20);
+  textSize(30);
+  text(g3Score, 26, 15);
   fill(234, 190, 92);
   textSize(12);
-  text("连击 x" + g3Combo + " · 最高 x" + g3MaxCombo, 28, 46);
-
-  textSize(28);
+  text("连击 x" + g3Combo + " · 接住 " + g3Caught, 26, 50);
+  textSize(17);
   for (let i = 0; i < 3; i++) {
     fill(i < gotStars ? color(255, 205, 90) : color(84, 74, 60));
-    text("★", 28 + i * 33, 62);
+    text("★", 26 + i * 21, 70);
   }
   fill(g3HasCrown() ? color(255, 190, 70) : color(84, 74, 60));
-  textSize(25);
-  text("♛", 134, 65);
-
-  fill(222, 168, 62);
-  textSize(12);
-  text("接住 " + g3Caught + " 个 · 第 " + (g3Phase + 1) + " 阶段", 28, 100);
-  fill(190, 178, 158);
-  text("光里 " + litCount + " · 光外 " + outCount + " 在落", 28, 119);
-  fill(fpsNow < 15 ? color(255, 150, 110) : color(152, 140, 120));
-  textSize(11);
-  text(fpsNow + "帧 · 摄" + (camOkNow ? "✓" : "✗")
-    + " 脸" + (g3FaceSeen ? "✓" : "✗")
-    + " 手" + (hands.length ? "✓" : "✗"), 28, 138);
+  textSize(16);
+  text("♛", 96, 71);
 
   // 右上：三颗心（掉血最要紧，做成大号）+ 当前段位
   textAlign(RIGHT, TOP);
@@ -2549,44 +2734,42 @@ function drawGame3() {
   fill(g3RankColor());
   textSize(19);
   text(g3RankName(), width - 24, 50);
+  // 段位下面补一句"还差多少"，玩家才知道该往哪练
+  fill(190, 178, 158);
+  textSize(10);
+  text(g3NextRankHint(), width - 24, 72);
   textSize(11);
   if (g3FaceSeen) {
     fill(150, 210, 130);
-    text("光圈跟随头部", width - 24, 76);
+    text("光圈跟随头部", width - 24, 90);
   } else {
     fill(234, 190, 92);
-    text("未检测到人脸", width - 24, 76);
+    text("未检测到人脸", width - 24, 90);
   }
 
-  // 左下：手势状态（复用 PART A 的状态文字与配色）+ 现在该比什么 + 模型到底读到了什么
-  noStroke();
-  fill(46, 38, 28, 214);
-  rect(14, height - 176, 268, 126, 14);
-  textAlign(LEFT, TOP);
-  fill(255);
-  textSize(11);
-  text("你的手", 30, height - 166);
-  fill(handStatusColor(playerHandIdx));
-  textSize(14);
-  text(handStatusText(playerHandIdx), 30, height - 144);
-  // 模型原始读数：手举着却接不到时，看这里就知道是被读成了别的手势、还是置信度太低
-  let rawLine = "（画面里没有手）";
-  if (hands.length) {
-    const raw = handRawGestures[playerHandIdx] || "None";
-    rawLine = "模型读到：" + raw + " " + (handScores[playerHandIdx] || 0).toFixed(2);
-  }
-  fill(190, 178, 158);
-  textSize(11);
-  text(rawLine, 30, height - 122);
-  // 光里现在需要哪个手势（大字，扫一眼就知道该比什么，不用等它慢慢显形）
+  // 顶部正中：一句话指令——光里现在要什么，扫一眼就知道该比哪个手势
   const litName = g3LitHint();
   const litDanger = litName.indexOf("⚠") === 0;
-  fill(litName ? (litDanger ? color(255, 120, 100) : color(140, 235, 255)) : color(120, 150, 180));
-  textSize(16);
-  text(litName ? (litDanger ? "光里：" + litName : "光里需要：" + litName) : "光里暂时没有目标", 30, height - 100);
-  fill(140, 175, 210);
+  if (litName) {
+    drawHudHintBar(litDanger ? "光里是炸弹 · 马上松手" : "光里需要：" + litName,
+      litDanger ? 255 : 79, litDanger ? 120 : 232, litDanger ? 100 : 245);
+  } else {
+    drawHudHintBar("光里暂时没有目标 · 等它落下来", 120, 150, 180);
+  }
+
+  // 左下：两个圆钮（重玩 / 返回封面）。原来那整块"你的手"面板收成一行小字放在钮上方：
+  // 正常时几乎看不见，手举着却接不到的时候才需要瞄一眼。
+  drawHudRoundBtn(0, "↻", "重玩这一局 （R）");
+  drawHudRoundBtn(1, "←", "返回封面 （M）");
+  textAlign(LEFT, CENTER);
   textSize(11);
-  text("照亮才知是什么 · 炸弹就松手", 30, height - 72);
+  fill(handStatusColor(playerHandIdx));
+  let handLine = "你的手：" + handStatusText(playerHandIdx);
+  if (hands.length) {
+    handLine += " · 读到 " + (handRawGestures[playerHandIdx] || "None")
+      + " " + (handScores[playerHandIdx] || 0).toFixed(2);
+  }
+  text(handLine, 18, height - 78);
 
   // 摄像头没画面：这是"光圈不动 + 手势不识别"最常见的原因，必须直接说
   if (!camOkNow && g3State === "playing" && !g3Paused) {
@@ -2756,16 +2939,7 @@ function drawGameOver3() {
   textSize(12);
   text("三颗星 12 / 26 / 45 个 · 三星满＝白银 · 60 钻石 · 75 皇冠 · 90 王者", width / 2, height / 2 + 80);
 
-  btnRetry = { x: width / 2, y: height / 2 + 122, w: 240, h: 54 };
-  noStroke();
-  fill(63, 168, 232);
-  rect(btnRetry.x - btnRetry.w / 2, btnRetry.y - btnRetry.h / 2, btnRetry.w, btnRetry.h, 27);
-  fill(16, 22, 32);
-  textSize(19);
-  text("再来一局", btnRetry.x, btnRetry.y);
-  fill(190, 178, 158);
-  textSize(14);
-  text("按 R 重玩 · 按 M 返回封面", width / 2, btnRetry.y + btnRetry.h / 2 + 24);
+  drawEndButtons("再来一局", height / 2 + 122);
   pop();
 }
 

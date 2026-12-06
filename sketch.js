@@ -2268,9 +2268,6 @@ const G3_PHASES = [
   { at: 72,  speedMul: 1.70, bombChance: 0.27, lightMul: 0.90, spawnEvery: 950,  maxItems: 7, burst: 2, tip: "越来越密" },
   { at: 100, speedMul: 1.90, bombChance: 0.30, lightMul: 0.88, spawnEvery: 800,  maxItems: 8, burst: 2, tip: "极限" },
 ];
-const G3_STARS = [12, 26, 45];       // 三颗星分别需要接住多少个
-const G3_CROWN_CAUGHT = 45;          // 皇冠：接住 45 个
-const G3_CROWN_COMBO = 15;           // 且最高连击 ≥ 15
 // 段位按分数走，跟玩家眼睛看到的那个数字是同一套，一眼就知道还差多少分。
 // 原来"接住 90 个就是王者"，一局能刷到九千分，段位早就没意义了；
 // 现在七档一路铺到 9000 分才算最强王者。
@@ -2396,16 +2393,6 @@ let g3Phase = 0;                     // 当前难度阶段（0..3）
 
 function g3PhaseInfo() {
   return G3_PHASES[min(g3Phase, G3_PHASES.length - 1)];
-}
-
-function g3StarCount() {
-  let n = 0;
-  for (const at of G3_STARS) if (g3Caught >= at) n++;
-  return n;
-}
-
-function g3HasCrown() {
-  return g3Caught >= G3_CROWN_CAUGHT && g3MaxCombo >= G3_CROWN_COMBO;
 }
 
 // 接住数量跨过某条阶段线时，升一档（只会升，不会降）
@@ -3230,44 +3217,48 @@ function drawGameOver3() {
   fill(10, 14, 20, 225);
   rect(0, 0, width, height);
   textAlign(CENTER, CENTER);
-  fill(255, 120, 120);
-  textSize(38);
-  text("灯灭了", width / 2, height / 2 - 168);
+  noStroke();
 
-  // 三颗星 + 皇冠：没拿到的画成暗灰，一眼看出这局停在哪一档
-  const cy = height / 2 - 110;
-  const gotStars = g3StarCount();
-  textSize(50);
+  // 三格形状 + 等级名 —— 跟游戏里那条进度轨是同一套口径：
+  // 形状看停在菱形/五角星/皇冠哪一组，亮几个就是这一组里过了几个门槛。
+  // 上方全为空、只报"本局段位"的话，玩家看不出自己离下一档到底差多少。
+  const st = g3TrackState();
+  const shape = G3_TRACK_GROUPS[st.gi].shape;
+  const sy = height / 2 - 150;
+  const sg = 68, ss = 24;
   for (let i = 0; i < 3; i++) {
-    fill(i < gotStars ? color(255, 205, 90) : color(58, 66, 82));
-    text("★", width / 2 - 84 + i * 56, cy);
+    const on = i < st.lit;
+    const x = width / 2 + (i - 1) * sg;
+    const litCol = shape === "c" ? color(255, 190, 70) : color(255, 205, 90);
+    fill(on ? litCol : color(58, 66, 82));
+    if (shape === "d") {
+      quad(x, sy - ss, x + ss * 0.74, sy, x, sy + ss, x - ss * 0.74, sy);
+    } else {
+      textSize(ss * 2.05);
+      text(shape === "s" ? "★" : "♛", x, sy);
+    }
   }
-  fill(g3HasCrown() ? color(255, 190, 70) : color(58, 66, 82));
-  textSize(46);
-  text("♛", width / 2 + 88, cy - 2);
+
+  // 到手的等级，直接用段位色写大的
+  fill(g3RankColor());
+  textSize(38);
+  text(g3RankName(), width / 2, height / 2 - 68);
 
   fill(230, 240, 255);
   textSize(19);
-  text("得分 " + g3Score + " · 接住 " + g3Caught + " 个", width / 2, height / 2 - 56);
-  fill(234, 190, 92);
-  textSize(17);
-  text("最高连击 x" + g3MaxCombo, width / 2, height / 2 - 28);
+  text("得分 " + g3Score + " · 接住 " + g3Caught + " 个", width / 2, height / 2 - 12);
 
-  // 段位：这一局的分数直接换算成段位（七档，9000 分才是最强王者）
-  fill(g3RankColor());
-  textSize(21);
-  text("本局段位 · " + g3RankName(), width / 2, height / 2 + 2);
   fill(190, 178, 158);
   textSize(13);
-  text("本机最高 " + best.g3 + " 分", width / 2, height / 2 + 30);
+  text("本机最高 " + best.g3 + " 分", width / 2, height / 2 + 26);
 
   if (lastNewRecord === 3) {
     fill(234, 190, 92);
     textSize(17);
-    text("★ 新纪录！", width / 2, height / 2 + 54);
+    text("★ 新纪录！", width / 2, height / 2 + 50);
   }
 
-  drawEndButtons("再来一局", height / 2 + 108);
+  drawEndButtons("再来一局", height / 2 + 106);
   pop();
 }
 

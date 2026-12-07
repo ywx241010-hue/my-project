@@ -122,8 +122,15 @@ function updateHands() {
   handsUpdated = true;   // 只有拿到新识别结果才标记；投票和双手确认都以这个为准
 
   const result = gestureRecognizer.recognizeForVideo(video.elt, performance.now());
+  // 关键点坐标跟着摄像头的铺法一起走：先按 cover 的缩放/偏移换算，
+  // 否则画面改成了裁切、骨架还按拉伸算，线就会整片错位
+  computeCamFit();
   hands = result.landmarks.map((pts) =>
-    pts.map((p) => ({ x: (1 - p.x) * width, y: p.y * height, z: p.z }))
+    pts.map((p) => ({
+      x: camFit.dx + (1 - p.x) * camFit.w,
+      y: camFit.dy + p.y * camFit.h,
+      z: p.z,
+    }))
   );
   handGestures = result.gestures.map((g) =>
     g.length ? (GESTURE_MAP[g[0].categoryName] || "none") : "none"
@@ -172,22 +179,42 @@ function drawSkeleton() {
   pop();
 }
 
+// 摄像头画面怎么铺满画布：等比放大到刚好盖住（cover），多出来的部分居中裁掉。
+// 原来是 image(video, 0, 0, width, height) 直接拉伸 —— 640×480 的 4:3 画面铺到宽屏上，
+// 左右方向被拉长四成，人脸会显宽、手指会变胖，骨架也跟着一起歪。
+let camFit = { w: 640, h: 480, dx: 0, dy: 0 };
+function computeCamFit() {
+  const el = video && video.elt;
+  // 优先读摄像头真实的视频尺寸（videoWidth），元素的 CSS 尺寸可能和它不一致
+  const vw = (el && el.videoWidth) || (video && video.width) || 640;
+  const vh = (el && el.videoHeight) || (video && video.height) || 480;
+  if (!vw || !vh) return;
+  const s = max(width / vw, height / vh);   // 取大的那个比例 = 盖满
+  camFit.w = vw * s;
+  camFit.h = vh * s;
+  camFit.dx = -(camFit.w - width) / 2;      // 居中：两边各裁掉一半
+  camFit.dy = -(camFit.h - height) / 2;
+}
+
 function drawCamera() {
+  if (!video || !video.elt || video.elt.readyState < 2) return;
+  computeCamFit();
   push();
   translate(width, 0);
   scale(-1, 1);
   tint(255, 90);
-  image(video, 0, 0, width, height);
+  image(video, camFit.dx, camFit.dy, camFit.w, camFit.h);
   pop();
 }
 
 // 全屏、不压暗的摄像头画面（游戏一用）：骨架线要落在真实的手上才看得懂
 function drawCameraFull() {
   if (!video || !video.elt || video.elt.readyState < 2) return;
+  computeCamFit();
   push();
   translate(width, 0);
   scale(-1, 1);
-  image(video, 0, 0, width, height);
+  image(video, camFit.dx, camFit.dy, camFit.w, camFit.h);
   pop();
 }
 
@@ -693,12 +720,23 @@ function ensureCamera() {
   try { userStartAudio(); } catch (e) {}
   try {
     // 手机上不指定 facingMode 时浏览器常选后置镜头，那样根本拍不到自己。
-    // 分辨率压到 640×480：手机上一帧 1280 宽跑 MediaPipe 会明显掉帧
+    // 分辨率：电脑上要 720p —— 640 宽铺到一千多像素的窗口上会被放大两三倍，
+    // 画面糊、手指边缘全是虚的；720p 的 16:9 铺满宽屏几乎一对一。
+    // 手机继续用 640×480，1280 宽每帧跑 MediaPipe 会明显掉帧。
+    const smallScreen = width < 900 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const wantW = smallScreen ? 640 : 1280;
+    const wantH = smallScreen ? 480 : 720;
     video = createCapture({
       audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      video: {
+        facingMode: "user",
+        width: { ideal: wantW },
+        height: { ideal: wantH },
+        aspectRatio: { ideal: wantW / wantH },
+      },
     });
-    video.size(640, 480);
+    // 不再强制 video.size()：让元素尺寸跟着摄像头实际给的分辨率走，
+    // 万一设备只支持 640×480，铺满时用的是真实宽高比，不会被二次拉伸
     video.hide();
     // iOS / 微信里不加 playsinline，视频会被接管成全屏播放，画面就不在画布上了
     const el = video.elt;
@@ -1942,35 +1980,22 @@ function drawGameOver1() {
   pop();
 }
 
-// ============ 封面背景：一层浮尘粒子 ============
-// 黑底太空，撒一层很淡的小点：大部分暖橙、少量青色，缓慢往上飘 + 轻微左右摆。
-// 飘出顶部的从底部重新生成，看起来像一直有灰烬在往上升。
-// 每个点不画圆，而是贴一张预渲染的光斑（中间亮、边缘化开），
-// 几百个叠在一起边缘也是软的，看不出一个个圆片。
+// ============ 封面背景：点阵 + 连线 ============
+// 黑底上撒一层很淡的小点：大部分暖橙、少量青色，缓慢往上飘 + 轻微左右摆。
+// 邻近的点之间拉一条极淡的线，鼠标靠近时点会被推开、并朝光标拉出一条线，移开后慢慢收回。
+// 从"每个点贴一张会化开的模糊光斑"改成"小而锐的实心点 + 稀疏的连线"：
+// 光斑叠在一起会整片发虚，锐点才有参照图那种空气感 —— 靠留白和线，不靠柔光。
 let dust = [];
-let dustWarm, dustCool;
-
-function makeGlowTex(r, g, b) {
-  const tex = createGraphics(96, 96);
-  const ctx = tex.drawingContext;
-  const grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
-  grad.addColorStop(0, "rgba(" + r + "," + g + "," + b + ",1)");
-  grad.addColorStop(0.25, "rgba(" + r + "," + g + "," + b + ",0.6)");
-  grad.addColorStop(0.55, "rgba(" + r + "," + g + "," + b + ",0.17)");
-  grad.addColorStop(1, "rgba(" + r + "," + g + "," + b + ",0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 96, 96);
-  return tex;
-}
+const DUST_MAX = 96;           // 点数上限
+const DUST_LINK = 62;          // 点与点之间连线的最大距离（连太多会变成一张网）
+const DUST_NEAR = 200;         // 鼠标影响半径
+const DUST_LEASH = 0.5;         // 只有半径一半以内的点才和光标连线；被推出去就断
 
 function initDust() {
-  if (!dustWarm) {
-    dustWarm = makeGlowTex(228, 169, 93);
-    dustCool = makeGlowTex(79, 232, 245);
-  }
   dust = [];
-  let n = Math.round((windowWidth * windowHeight) / 2400);
-  if (n > 260) n = 260;
+  let n = Math.round((windowWidth * windowHeight) / 11000);
+  if (n > DUST_MAX) n = DUST_MAX;
+  if (n < 40) n = 40;
   for (let i = 0; i < n; i++) dust.push(makeDust(random(windowHeight)));
 }
 
@@ -1978,19 +2003,25 @@ function makeDust(y) {
   return {
     x: random(windowWidth),
     y: y === undefined ? windowHeight + random(80) : y,
-    r: random(0.9, 2.6),
-    vy: random(-0.26, -0.07),
-    sway: random(6, 24),
+    r: random(1.1, 2.4),                 // 半径：直径 2.2~4.8px，边缘是硬的
+    vy: random(-0.20, -0.05),
+    sway: random(8, 26),
     phase: random(TWO_PI),
     speed: random(0.006, 0.016),
-    alpha: random(46, 150),
-    warm: random(1) < 0.88,
+    alpha: random(110, 220),
+    cool: random(1) < 0.22,              // 青点只做点缀，主角仍是暖橙
+    ox: 0,                               // 被鼠标推开的位移，逐帧衰减回零
+    oy: 0,
   };
 }
 
 function drawIntroDust() {
-  const ctx = drawingContext;
-  ctx.save();
+  const mx = mouseX;
+  const my = mouseY;
+  const px = [];
+  const py = [];
+
+  // 先算这一帧每个点的位置：自己往上飘 + 摆动 + 被鼠标推开的残留位移
   for (let i = 0; i < dust.length; i++) {
     const d = dust[i];
     d.y += d.vy;
@@ -2001,15 +2032,69 @@ function drawIntroDust() {
       dust[i] = nd;
       continue;
     }
-    const x = d.x + sin(d.phase) * d.sway;
-    // 明暗呼吸：同一个点不会一直一样亮
-    const a = d.alpha * (0.5 + 0.5 * sin(d.phase * 1.7));
-    const size = d.r * 7;
-    ctx.globalAlpha = a / 255;
-    ctx.drawImage((d.warm ? dustWarm : dustCool).canvas, x - size / 2, d.y - size / 2, size, size);
+    const dx = d.x + sin(d.phase) * d.sway + d.ox - mx;
+    const dy = d.y + d.oy - my;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < DUST_NEAR && dist > 0.001) {
+      const k = 1 - dist / DUST_NEAR;
+      // 固定底力 + 越近越猛：点会被真的推开几十上百像素，而不是原地晃两下。
+      // 回位靠下面的衰减，所以是"跑开 → 慢慢飘回来"，不是弹回来
+      const f = 0.45 + 1.1 * k;
+      d.ox += (dx / dist) * f;
+      d.oy += (dy / dist) * f;
+    }
+    d.ox *= 0.99;
+    d.oy *= 0.99;
+    px[i] = d.x + sin(d.phase) * d.sway + d.ox;
+    py[i] = d.y + d.oy;
   }
-  ctx.globalAlpha = 1;
-  ctx.restore();
+
+  push();
+  // ① 点与点之间的细线：先画线，点压在线上面
+  strokeWeight(1);
+  for (let i = 0; i < dust.length; i++) {
+    for (let j = i + 1; j < dust.length; j++) {
+      const ddx = px[i] - px[j];
+      const ddy = py[i] - py[j];
+      const dd = ddx * ddx + ddy * ddy;
+      if (dd > DUST_LINK * DUST_LINK) continue;
+      const k = 1 - Math.sqrt(dd) / DUST_LINK;   // 越近越实
+      if (dust[i].cool || dust[j].cool) stroke(79, 232, 245, 20 * k);
+      else stroke(228, 169, 93, 22 * k);
+      line(px[i], py[i], px[j], py[j]);
+    }
+  }
+
+  // ② 鼠标附近的点朝光标拉一条线：就是"伸出来连到箭头"的那一下。
+  // 只连半径一半以内的点 —— 它们随后会被推开，一推出去线就没了，所以线是"断掉"而不是慢慢变淡
+  const leash = DUST_NEAR * DUST_LEASH;
+  for (let i = 0; i < dust.length; i++) {
+    const dx = px[i] - mx;
+    const dy = py[i] - my;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > leash) continue;
+    const k = 1 - dist / leash;
+    if (dust[i].cool) stroke(79, 232, 245, 100 * k);
+    else stroke(228, 169, 93, 110 * k);
+    line(px[i], py[i], mx, my);
+  }
+
+  // ③ 点本体：实心小圆，边缘是硬的；只有稍大那几个补一圈很淡的光
+  noStroke();
+  for (let i = 0; i < dust.length; i++) {
+    const d = dust[i];
+    const a = d.alpha * (0.55 + 0.45 * sin(d.phase * 1.7));   // 明暗呼吸
+    const r = d.cool ? 79 : 228;
+    const g = d.cool ? 232 : 169;
+    const b = d.cool ? 245 : 93;
+    fill(r, g, b, a);
+    circle(px[i], py[i], d.r * 2);
+    if (d.r > 1.9) {
+      fill(r, g, b, a * 0.10);
+      circle(px[i], py[i], d.r * 6);
+    }
+  }
+  pop();
 }
 
 function draw() {
